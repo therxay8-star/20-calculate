@@ -3,20 +3,22 @@
     <string name="app_name">口算速算20</string>
     <string name="app_subtitle">20以内进退位加减法速算挑战</string>
     <string name="auth_title">20以内口算速算</string>
-    <string name="auth_subtitle">无需 Google 账号，输入邮箱与密码即可登录或自动创建专属学员账号</string>
-    <string name="auth_tip_cross_device">支持固定学员名单管理与本地数据码一键导出，到另一台设备粘贴数据码即可直接关联全部记录</string>
+    <string name="auth_subtitle">登录 Google 账号即可开启云端固定学员名单与跨设备同步，或暂不登录直接离线练习</string>
+    <string name="auth_sign_in_google">使用 Google 账号登录</string>
+    <string name="auth_tip_cross_device">支持云端同步与本地数据码一键导出，粘贴至另一台设备也可直接关联全部记录</string>
     <string name="nav_home">挑战</string>
     <string name="nav_stats">成绩</string>
     <string name="nav_wrongbook">错题本</string>
-    <string name="nav_sync">账号同步</string>
+    <string name="nav_sync">学员同步</string>
     <string name="action_start_challenge">开始速算挑战</string>
+    <string name="action_sync_now">一键云端同步</string>
     <string name="action_export_copy">一键导出并复制数据</string>
     <string name="action_import_paste">解析并导入关联</string>
     <string name="action_sign_out">退出登录</string>
     <string name="cd_back">返回</string>
     <string name="cd_pause">暂停</string>
     <string name="cd_sound_toggle">音效开关</string>
-    <string name="cd_sync">备份与导出数据</string>
+    <string name="cd_sync">同步与导出数据</string>
     <string name="cd_delete">删除</string>
     <string name="cd_add_student">添加学员</string>
 </resources>

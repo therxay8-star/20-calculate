@@ -14,29 +14,13 @@ import kotlinx.coroutines.flow.map
 private val Context.mathSettingsDataStore by preferencesDataStore(name = "math_sprint_prefs")
 
 class SettingsStore(private val context: Context) {
-    private val keySignedInAccountId = stringPreferencesKey("signed_in_account_id")
     private val keySound = booleanPreferencesKey("sound_enabled")
     private val keyAutoSubmit = booleanPreferencesKey("auto_submit_enabled")
     private val keyStrictCarry = booleanPreferencesKey("strict_carry_borrow")
     private val keyQuestionCount = intPreferencesKey("question_count")
 
     private fun keyActiveStudent(uid: String) = stringPreferencesKey("active_student_$uid")
-    private fun keyLastBackup(uid: String) = longPreferencesKey("last_backup_$uid")
-
-    fun observeSignedInAccountId(): Flow<String?> =
-        context.mathSettingsDataStore.data.map { prefs ->
-            prefs[keySignedInAccountId]?.takeIf { it.isNotBlank() }
-        }
-
-    suspend fun setSignedInAccountId(accountId: String?) {
-        context.mathSettingsDataStore.edit { prefs ->
-            if (accountId.isNullOrBlank()) {
-                prefs.remove(keySignedInAccountId)
-            } else {
-                prefs[keySignedInAccountId] = accountId
-            }
-        }
-    }
+    private fun keyLastSync(uid: String) = longPreferencesKey("last_sync_$uid")
 
     fun observeSettings(uid: String): Flow<AppSettings> =
         context.mathSettingsDataStore.data.map { prefs ->
@@ -46,7 +30,7 @@ class SettingsStore(private val context: Context) {
                 autoSubmitEnabled = prefs[keyAutoSubmit] ?: false,
                 strictCarryBorrowOnly = prefs[keyStrictCarry] ?: true,
                 questionCount = (prefs[keyQuestionCount] ?: 20).coerceIn(10, 30),
-                lastBackupMs = prefs[keyLastBackup(uid)] ?: 0L
+                lastSyncMs = prefs[keyLastSync(uid)] ?: 0L
             )
         }
 
@@ -70,7 +54,7 @@ class SettingsStore(private val context: Context) {
         context.mathSettingsDataStore.edit { it[keyQuestionCount] = count.coerceIn(10, 30) }
     }
 
-    suspend fun setLastBackupMs(uid: String, ts: Long) {
-        context.mathSettingsDataStore.edit { it[keyLastBackup(uid)] = ts }
+    suspend fun setLastSyncMs(uid: String, ts: Long) {
+        context.mathSettingsDataStore.edit { it[keyLastSync(uid)] = ts }
     }
 }

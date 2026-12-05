@@ -1,32 +1,10 @@
 package com.example.data.local
 
 import androidx.room.Entity
-import androidx.room.Index
 import androidx.room.PrimaryKey
-import com.example.model.AccountSession
 import com.example.model.ChallengeRecord
 import com.example.model.StudentProfile
 import com.example.model.WrongQuestion
-
-@Entity(
-    tableName = "accounts",
-    indices = [Index(value = ["emailNormalized"], unique = true)]
-)
-data class LocalAccountEntity(
-    @PrimaryKey val accountId: String,
-    val emailNormalized: String,
-    val displayName: String,
-    val passwordSaltBase64: String,
-    val passwordHashBase64: String,
-    val createdAtMs: Long
-) {
-    fun toSession(): AccountSession = AccountSession(
-        accountId = accountId,
-        email = emailNormalized,
-        displayName = displayName,
-        createdAtMs = createdAtMs
-    )
-}
 
 @Entity(tableName = "students")
 data class StudentEntity(

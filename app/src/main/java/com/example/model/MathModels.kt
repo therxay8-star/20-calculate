@@ -1,5 +1,11 @@
 package com.example.model
 
+import androidx.annotation.Keep
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentId
+import com.google.firebase.firestore.IgnoreExtraProperties
+import com.google.firebase.firestore.ServerTimestamp
+
 enum class Difficulty(
     val id: String,
     val label: String,
@@ -51,25 +57,24 @@ data class QuestionResult(
     val timeSpentMs: Long
 )
 
-data class AccountSession(
-    val accountId: String,
-    val email: String,
-    val displayName: String,
-    val createdAtMs: Long
-)
-
+@Keep
+@IgnoreExtraProperties
 data class StudentProfile(
-    val id: String = "",
+    @DocumentId val id: String = "",
     val userId: String = "",
     val name: String = "",
     val grade: String = "",
     val avatarIndex: Long = 0L,
     val totalGames: Long = 0L,
-    val bestScore: Long = 0L
+    val bestScore: Long = 0L,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
 )
 
+@Keep
+@IgnoreExtraProperties
 data class ChallengeRecord(
-    val id: String = "",
+    @DocumentId val id: String = "",
     val userId: String = "",
     val studentId: String = "",
     val difficulty: String = Difficulty.LOW.id,
@@ -82,11 +87,15 @@ data class ChallengeRecord(
     val maxCombo: Long = 0L,
     val avgTimeMs: Long = 0L,
     val playedAtMs: Long = 0L,
-    val dateLabel: String = ""
+    val dateLabel: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
 )
 
+@Keep
+@IgnoreExtraProperties
 data class WrongQuestion(
-    val id: String = "",
+    @DocumentId val id: String = "",
     val userId: String = "",
     val studentId: String = "",
     val problemKey: String = "",
@@ -96,7 +105,9 @@ data class WrongQuestion(
     val answer: Long = 0L,
     val wrongCount: Long = 1L,
     val correctStreak: Long = 0L,
-    val lastWrongTs: Long = 0L
+    val lastWrongTs: Long = 0L,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
     fun toMathProblem(): MathProblem = MathProblem(
         a = a.toInt(),
@@ -112,7 +123,7 @@ data class AppSettings(
     val autoSubmitEnabled: Boolean = false,
     val strictCarryBorrowOnly: Boolean = true,
     val questionCount: Int = 20,
-    val lastBackupMs: Long = 0L
+    val lastSyncMs: Long = 0L
 )
 
 data class TransferSummary(
@@ -121,5 +132,12 @@ data class TransferSummary(
     val recordCount: Int,
     val wrongItemCount: Int
 )
+
+sealed interface SyncState {
+    data object Idle : SyncState
+    data object Syncing : SyncState
+    data class Success(val message: String, val syncedAtMs: Long) : SyncState
+    data class Error(val message: String) : SyncState
+}
 
 const val MASTER_THRESHOLD = 3

@@ -9,19 +9,6 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface MathDao {
 
-    // -------- Accounts --------
-    @Query("SELECT * FROM accounts WHERE emailNormalized = :emailNormalized LIMIT 1")
-    suspend fun getAccountByEmail(emailNormalized: String): LocalAccountEntity?
-
-    @Query("SELECT * FROM accounts WHERE accountId = :accountId LIMIT 1")
-    suspend fun getAccountById(accountId: String): LocalAccountEntity?
-
-    @Query("SELECT * FROM accounts ORDER BY createdAtMs DESC")
-    fun observeAccounts(): Flow<List<LocalAccountEntity>>
-
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insertAccount(account: LocalAccountEntity)
-
     // -------- Students --------
     @Query("SELECT * FROM students WHERE ownerUid = :ownerUid ORDER BY updatedAtMs ASC")
     fun observeStudents(ownerUid: String): Flow<List<StudentEntity>>

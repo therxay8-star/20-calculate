@@ -7,12 +7,11 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [
-        LocalAccountEntity::class,
         StudentEntity::class,
         RecordEntity::class,
         WrongItemEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class MathDatabase : RoomDatabase() {
