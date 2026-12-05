@@ -1,0 +1,146 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core security helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // Entity Validation Helpers (Anti-Update-Gap Blueprints)
+    function isValidStudent(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 30 &&
+             data.grade is string && data.grade.size() <= 20 &&
+             data.avatarIndex is int && data.avatarIndex >= 0 && data.avatarIndex <= 7 &&
+             data.totalGames is int && data.totalGames >= 0 && data.totalGames <= 100000 &&
+             data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChallengeRecord(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             isValidId(data.studentId) &&
+             data.difficulty is string && data.difficulty in ['low', 'mid', 'high'] &&
+             data.mode is string && data.mode in ['normal', 'wrongbook'] &&
+             data.score is int && data.score >= 0 && data.score <= 100 &&
+             data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 200 &&
+             data.wrongCount is int && data.wrongCount >= 0 && data.wrongCount <= 200 &&
+             data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 200 &&
+             data.accuracy is int && data.accuracy >= 0 && data.accuracy <= 100 &&
+             data.maxCombo is int && data.maxCombo >= 0 && data.maxCombo <= 200 &&
+             data.avgTimeMs is int && data.avgTimeMs >= 0 && data.avgTimeMs <= 60000 &&
+             data.playedAtMs is int && data.playedAtMs > 0 &&
+             data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 20 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWrongItem(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             isValidId(data.studentId) &&
+             data.problemKey is string && data.problemKey.size() >= 1 && data.problemKey.size() <= 20 &&
+             data.a is int && data.a >= 0 && data.a <= 30 &&
+             data.b is int && data.b >= 0 && data.b <= 30 &&
+             data.opSym is string && data.opSym in ['+', '−'] &&
+             data.answer is int && data.answer >= 0 && data.answer <= 40 &&
+             data.wrongCount is int && data.wrongCount >= 1 && data.wrongCount <= 9999 &&
+             data.correctStreak is int && data.correctStreak >= 0 && data.correctStreak <= 10 &&
+             data.lastWrongTs is int && data.lastWrongTs > 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // 1. Fixed Cloud Student Roster
+    match /users/{userId}/students/{studentId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(studentId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(studentId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'grade', 'avatarIndex', 'totalGames', 'bestScore', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'grade', 'avatarIndex', 'totalGames', 'bestScore', 'createdAt', 'updatedAt']) &&
+                       isValidStudent(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidStudent(incoming()) &&
+                       isOwner(userId) &&
+                       isValidId(studentId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'grade', 'avatarIndex', 'totalGames', 'bestScore', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(studentId);
+    }
+
+    // 2. Challenge History Records
+    match /users/{userId}/records/{recordId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(recordId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(recordId) &&
+                       incoming().keys().hasAll(['userId', 'studentId', 'difficulty', 'mode', 'score', 'correctCount', 'wrongCount', 'totalQuestions', 'accuracy', 'maxCombo', 'avgTimeMs', 'playedAtMs', 'dateLabel', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'studentId', 'difficulty', 'mode', 'score', 'correctCount', 'wrongCount', 'totalQuestions', 'accuracy', 'maxCombo', 'avgTimeMs', 'playedAtMs', 'dateLabel', 'createdAt', 'updatedAt']) &&
+                       isValidChallengeRecord(incoming());
+
+      allow update: if false;
+
+      allow delete: if isOwner(userId) && isValidId(recordId);
+    }
+
+    // 3. Wrongbook Items
+    match /users/{userId}/wrongItems/{itemId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(itemId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(itemId) &&
+                       incoming().keys().hasAll(['userId', 'studentId', 'problemKey', 'a', 'b', 'opSym', 'answer', 'wrongCount', 'correctStreak', 'lastWrongTs', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'studentId', 'problemKey', 'a', 'b', 'opSym', 'answer', 'wrongCount', 'correctStreak', 'lastWrongTs', 'createdAt', 'updatedAt']) &&
+                       isValidWrongItem(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidWrongItem(incoming()) &&
+                       isOwner(userId) &&
+                       isValidId(itemId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().studentId == existing().studentId &&
+                       incoming().problemKey == existing().problemKey &&
+                       incoming().a == existing().a &&
+                       incoming().b == existing().b &&
+                       incoming().opSym == existing().opSym &&
+                       incoming().answer == existing().answer &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['wrongCount', 'correctStreak', 'lastWrongTs', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(itemId);
+    }
+  }
+}

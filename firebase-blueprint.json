@@ -1,0 +1,229 @@
+{
+  "entities": {
+    "Student": {
+      "title": "Student",
+      "description": "A student profile in the user's fixed cloud roster.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Student display name (1 to 30 chars)."
+        },
+        "grade": {
+          "type": "string",
+          "description": "Optional grade or class label (0 to 20 chars)."
+        },
+        "avatarIndex": {
+          "type": "integer",
+          "description": "Avatar preset index (0 to 7)."
+        },
+        "totalGames": {
+          "type": "integer",
+          "description": "Total completed challenge sessions."
+        },
+        "bestScore": {
+          "type": "integer",
+          "description": "Highest challenge score (0 to 100)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "grade",
+        "avatarIndex",
+        "totalGames",
+        "bestScore",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChallengeRecord": {
+      "title": "ChallengeRecord",
+      "description": "A completed 20-within addition/subtraction math challenge record.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Associated student profile document ID."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["low", "mid", "high"],
+          "description": "Difficulty tier determining per-question timer."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["normal", "wrongbook"],
+          "description": "Session mode."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Score out of 100."
+        },
+        "correctCount": {
+          "type": "integer",
+          "description": "Number of correct answers."
+        },
+        "wrongCount": {
+          "type": "integer",
+          "description": "Number of wrong or timed-out answers."
+        },
+        "totalQuestions": {
+          "type": "integer",
+          "description": "Total questions in this session."
+        },
+        "accuracy": {
+          "type": "integer",
+          "description": "Accuracy percentage (0 to 100)."
+        },
+        "maxCombo": {
+          "type": "integer",
+          "description": "Maximum consecutive correct answers."
+        },
+        "avgTimeMs": {
+          "type": "integer",
+          "description": "Average answer time in milliseconds."
+        },
+        "playedAtMs": {
+          "type": "integer",
+          "description": "Epoch millis when session completed."
+        },
+        "dateLabel": {
+          "type": "string",
+          "description": "Formatted date label YYYY-MM-DD."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "studentId",
+        "difficulty",
+        "mode",
+        "score",
+        "correctCount",
+        "wrongCount",
+        "totalQuestions",
+        "accuracy",
+        "maxCombo",
+        "avgTimeMs",
+        "playedAtMs",
+        "dateLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WrongItem": {
+      "title": "WrongItem",
+      "description": "A missed arithmetic problem tracked in the student's wrongbook.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Associated student profile document ID."
+        },
+        "problemKey": {
+          "type": "string",
+          "description": "Canonical problem text key such as 7+8 or 15−6."
+        },
+        "a": {
+          "type": "integer",
+          "description": "First operand."
+        },
+        "b": {
+          "type": "integer",
+          "description": "Second operand."
+        },
+        "opSym": {
+          "type": "string",
+          "enum": ["+", "−"],
+          "description": "Operator symbol."
+        },
+        "answer": {
+          "type": "integer",
+          "description": "Correct arithmetic result."
+        },
+        "wrongCount": {
+          "type": "integer",
+          "description": "Total times missed."
+        },
+        "correctStreak": {
+          "type": "integer",
+          "description": "Consecutive correct answers in review mode (0 to 10)."
+        },
+        "lastWrongTs": {
+          "type": "integer",
+          "description": "Epoch millis of most recent miss."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "studentId",
+        "problemKey",
+        "a",
+        "b",
+        "opSym",
+        "answer",
+        "wrongCount",
+        "correctStreak",
+        "lastWrongTs",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Fixed cloud student roster scoped per authenticated user."
+    },
+    "/users/{userId}/records/{recordId}": {
+      "schema": { "$ref": "#/entities/ChallengeRecord" },
+      "description": "Historical challenge score records scoped per authenticated user."
+    },
+    "/users/{userId}/wrongItems/{itemId}": {
+      "schema": { "$ref": "#/entities/WrongItem" },
+      "description": "Wrongbook missed arithmetic items scoped per authenticated user."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "口算速算20",
+  "description": "20以内进退位加减法口算挑战，支持云端学员名单同步、错题本智能复习与本地数据导入导出。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

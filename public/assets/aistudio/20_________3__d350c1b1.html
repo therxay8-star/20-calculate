@@ -1,0 +1,1452 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>20以内加减法挑战</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --board:#1E3D34;
+    --board-2:#16302A;
+    --paper:#F2F5EF;
+    --paper-line:#DFE6DE;
+    --chalk:#FBFAF5;
+    --ink:#1E2A26;
+    --ink-soft:#5B6A63;
+    --yellow:#EFB93E;
+    --yellow-deep:#D9A22B;
+    --coral:#D64550;
+    --coral-deep:#B93440;
+    --mint:#47B881;
+    --mint-deep:#399469;
+    --radius:22px;
+    --shadow: 0 10px 30px rgba(20,40,34,0.18);
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    font-family:'Noto Sans SC', sans-serif;
+    background:var(--paper);
+    color:var(--ink);
+    overflow:hidden;
+    -webkit-tap-highlight-color: transparent;
+    user-select:none;
+  }
+  .num{font-family:'Fredoka', 'Noto Sans SC', sans-serif;}
+  #app{position:relative; width:100%; height:100vh; max-height:900px; margin:0 auto; overflow:hidden;}
+  .screen{
+    position:absolute; inset:0;
+    display:flex; flex-direction:column;
+    opacity:1; transition:opacity .28s ease, transform .28s ease;
+  }
+  .screen.hidden{opacity:0; pointer-events:none; transform:translateY(8px);}
+
+  /* ---------- HOME ---------- */
+  #screen-home{
+    background:
+      radial-gradient(circle at 85% -10%, rgba(255,255,255,0.05), transparent 40%),
+      linear-gradient(180deg, var(--board) 0%, var(--board-2) 100%);
+    color:var(--chalk);
+    padding:28px 24px 34px;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .home-top{width:100%; display:flex; justify-content:flex-end; gap:8px;}
+  .ghost-btn{position:relative;}
+  .ghost-badge{
+    position:absolute; top:-6px; right:-6px; background:var(--coral); color:#fff;
+    font-family:'Fredoka'; font-size:10.5px; font-weight:700; min-width:17px; height:17px;
+    border-radius:999px; display:flex; align-items:center; justify-content:center; padding:0 4px;
+    border:2px solid var(--board-2);
+  }
+  .ghost-btn{
+    background:rgba(251,250,245,0.08);
+    border:1.5px solid rgba(251,250,245,0.35);
+    color:var(--chalk);
+    padding:9px 16px;
+    border-radius:999px;
+    font-size:14px;
+    font-weight:500;
+    display:flex; align-items:center; gap:6px;
+    cursor:pointer;
+  }
+  .home-mid{display:flex; flex-direction:column; align-items:center; text-align:center; gap:10px; margin-top:-10px;}
+  .chalk-badge{
+    font-size:13px; letter-spacing:3px; color:var(--yellow);
+    border:1.5px dashed rgba(239,185,62,0.55);
+    padding:5px 14px; border-radius:999px;
+  }
+  .home-title{
+    font-family:'Fredoka', sans-serif;
+    font-weight:700;
+    font-size:44px;
+    line-height:1.15;
+    margin:14px 0 2px;
+  }
+  .home-title .digits{color:var(--yellow); font-size:56px;}
+  .home-sub{color:rgba(251,250,245,0.65); font-size:14.5px; max-width:280px; line-height:1.6;}
+
+  .equation-row{
+    display:flex; gap:10px; margin-top:22px; font-family:'Fredoka'; font-size:20px; color:rgba(251,250,245,0.85);
+  }
+  .eq-chip{
+    background:rgba(251,250,245,0.07);
+    border:1px solid rgba(251,250,245,0.18);
+    border-radius:12px;
+    padding:8px 14px;
+  }
+
+  .home-summary{
+    margin-top:20px; display:flex; align-items:center; gap:8px;
+    background:rgba(251,250,245,0.07); border:1px solid rgba(251,250,245,0.18);
+    border-radius:999px; padding:8px 16px; font-size:12.5px; color:rgba(251,250,245,0.75);
+  }
+  .home-summary b{color:var(--yellow); font-family:'Fredoka'; font-weight:600; margin:0 2px;}
+  .home-bottom{width:100%; display:flex; flex-direction:column; gap:18px; align-items:center;}
+  .diff-track{
+    display:flex; background:rgba(0,0,0,0.22); border-radius:999px; padding:5px; width:100%; max-width:340px; position:relative;
+  }
+  .diff-opt{
+    flex:1; text-align:center; padding:11px 0; border-radius:999px; font-size:14px; font-weight:700; color:rgba(251,250,245,0.55); cursor:pointer; position:relative; z-index:1; transition:color .2s ease;
+  }
+  .diff-opt.active{color:var(--board-2);}
+  .diff-thumb{
+    position:absolute; top:5px; left:5px; width:calc(33.333% - 3.33px); height:calc(100% - 10px);
+    background:var(--yellow); border-radius:999px; transition:transform .28s cubic-bezier(.4,0,.2,1); z-index:0;
+    box-shadow:0 4px 10px rgba(239,185,62,0.35);
+  }
+  .diff-hint{font-size:12.5px; color:rgba(251,250,245,0.5); min-height:16px;}
+  .start-btn{
+    width:100%; max-width:340px;
+    background:var(--yellow);
+    color:var(--board-2);
+    border:none; border-radius:18px;
+    font-family:'Fredoka'; font-weight:700; font-size:19px;
+    padding:17px 0;
+    cursor:pointer;
+    box-shadow:0 10px 24px rgba(239,185,62,0.28);
+    letter-spacing:1px;
+  }
+  .start-btn:active{transform:scale(0.98);}
+
+  /* ---------- GAME ---------- */
+  #screen-game{background:var(--paper); padding:20px 22px 26px; align-items:center;}
+  .game-top{width:100%; max-width:400px; display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;}
+  .progress-wrap{flex:1; margin-right:14px;}
+  .progress-label{font-size:12.5px; color:var(--ink-soft); margin-bottom:6px; font-weight:500;}
+  .progress-bar{height:7px; background:var(--paper-line); border-radius:99px; overflow:hidden;}
+  .progress-fill{height:100%; background:var(--mint); border-radius:99px; transition:width .3s ease;}
+  .score-pill{
+    background:var(--board); color:var(--chalk); font-family:'Fredoka'; font-weight:600; font-size:13.5px;
+    padding:8px 14px; border-radius:999px; white-space:nowrap;
+  }
+
+  .ring-wrap{
+    position:relative; width:min(72vw, 280px); height:min(72vw, 280px); margin:22px auto 8px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .ring-svg{position:absolute; inset:0; transform:rotate(-90deg);}
+  .ring-track{fill:none; stroke:var(--paper-line); stroke-width:14;}
+  .ring-fill{fill:none; stroke:var(--mint); stroke-width:14; stroke-linecap:round; transition:stroke .25s linear;}
+  .eq-card{
+    position:relative; z-index:1; background:var(--board); color:var(--chalk);
+    width:76%; height:76%; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Fredoka'; font-weight:600; font-size:15vw; max-font-size:44px;
+  }
+  .eq-card{font-size: clamp(30px, 9vw, 44px);}
+  .eq-flash-correct{animation:flashGreen .5s ease;}
+  .eq-flash-wrong{animation:flashRed .5s ease;}
+  @keyframes flashGreen{0%{background:var(--mint);}100%{background:var(--board);}}
+  @keyframes flashRed{0%{background:var(--coral);}100%{background:var(--board);}}
+
+  .answer-display{
+    font-family:'Fredoka'; font-size:30px; font-weight:600; color:var(--ink);
+    background:#fff; border:2px solid var(--paper-line); border-radius:16px;
+    width:min(72vw,280px); text-align:center; padding:10px 0; margin:14px auto 10px; min-height:56px;
+    letter-spacing:2px;
+  }
+  .answer-display.placeholder{color:#B9C2BC;}
+
+  .keypad{
+    display:grid; grid-template-columns:repeat(3,1fr); gap:9px;
+    width:min(78vw, 300px); margin:0 auto;
+  }
+  .key{
+    background:#fff; border:1.5px solid var(--paper-line); border-radius:14px;
+    font-family:'Fredoka'; font-size:20px; font-weight:600; color:var(--ink);
+    padding:13px 0; cursor:pointer;
+  }
+  .key:active{background:var(--paper-line);}
+  .key.confirm{background:var(--mint); color:#fff; border-color:var(--mint-deep);}
+  .key.del{background:#fff; color:var(--coral-deep);}
+
+  /* ---------- RESULT ---------- */
+  #screen-result{background:var(--paper); align-items:center; justify-content:center; padding:30px; gap:0;}
+  .result-card{
+    width:100%; max-width:360px; display:flex; flex-direction:column; align-items:center; text-align:center;
+  }
+  .result-eyebrow{font-size:13px; color:var(--ink-soft); letter-spacing:2px; font-weight:700; text-transform:uppercase;}
+  .score-circle{
+    width:168px; height:168px; border-radius:50%; margin:18px 0 10px;
+    background:conic-gradient(var(--yellow) calc(var(--pct,0)*1%), var(--paper-line) 0);
+    display:flex; align-items:center; justify-content:center; position:relative;
+  }
+  .score-circle::before{
+    content:''; position:absolute; inset:12px; background:var(--board); border-radius:50%;
+  }
+  .score-num{position:relative; z-index:1; font-family:'Fredoka'; font-weight:700; font-size:46px; color:var(--chalk);}
+  .score-sub{position:relative; z-index:1; font-size:11px; color:var(--yellow); position:absolute; margin-top:56px;}
+  .result-stats{display:flex; gap:10px; margin:18px 0 26px; width:100%;}
+  .stat-box{flex:1; background:#fff; border:1.5px solid var(--paper-line); border-radius:14px; padding:12px 4px;}
+  .stat-box .v{font-family:'Fredoka'; font-weight:700; font-size:20px;}
+  .stat-box .l{font-size:11.5px; color:var(--ink-soft); margin-top:2px;}
+  .stat-box.ok .v{color:var(--mint-deep);}
+  .stat-box.no .v{color:var(--coral-deep);}
+  .result-btns{display:flex; flex-direction:column; gap:10px; width:100%;}
+  .btn-primary{background:var(--board); color:var(--chalk); border:none; border-radius:16px; padding:15px 0; font-family:'Fredoka'; font-weight:600; font-size:16px; cursor:pointer;}
+  .btn-secondary{background:#fff; color:var(--ink); border:1.5px solid var(--paper-line); border-radius:16px; padding:14px 0; font-family:'Fredoka'; font-weight:600; font-size:15px; cursor:pointer;}
+
+  /* ---------- STATS ---------- */
+  #screen-stats{background:var(--paper); padding:20px 22px 28px; overflow-y:auto;}
+  .stats-top{display:flex; align-items:center; gap:12px; margin-bottom:16px;}
+  .back-btn{background:#fff; border:1.5px solid var(--paper-line); width:38px; height:38px; border-radius:12px; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;}
+  .stats-title{font-family:'Fredoka'; font-weight:700; font-size:21px;}
+  .summary-row{display:flex; gap:9px; margin-bottom:20px;}
+  .summary-box{flex:1; background:var(--board); color:var(--chalk); border-radius:16px; padding:14px 8px; text-align:center;}
+  .summary-box .v{font-family:'Fredoka'; font-weight:700; font-size:19px; color:var(--yellow);}
+  .summary-box .l{font-size:11px; color:rgba(251,250,245,0.7); margin-top:3px;}
+
+  .chart-card{background:#fff; border:1.5px solid var(--paper-line); border-radius:18px; padding:16px; margin-bottom:16px;}
+  .chart-title{font-size:14px; font-weight:700; margin-bottom:12px; color:var(--ink);}
+  .pie-row{display:flex; align-items:center; gap:20px;}
+  .pie-legend{display:flex; flex-direction:column; gap:10px; font-size:13px;}
+  .legend-dot{width:10px; height:10px; border-radius:3px; display:inline-block; margin-right:7px;}
+  .legend-item .num-val{font-family:'Fredoka'; font-weight:700; margin-left:4px;}
+
+  .empty-note{font-size:13px; color:var(--ink-soft); text-align:center; padding:20px 0;}
+  .records-list{display:flex; flex-direction:column; gap:8px;}
+  .record-row{display:flex; align-items:center; justify-content:space-between; background:#fff; border:1.5px solid var(--paper-line); border-radius:14px; padding:11px 14px;}
+  .record-left{display:flex; flex-direction:column;}
+  .record-date{font-size:13px; font-weight:700;}
+  .record-diff{font-size:11.5px; color:var(--ink-soft); margin-top:2px;}
+  .record-score{font-family:'Fredoka'; font-weight:700; font-size:18px;}
+  .clear-link{display:block; text-align:center; font-size:12.5px; color:var(--ink-soft); margin-top:18px; text-decoration:underline; cursor:pointer;}
+
+  /* ---------- WRONGBOOK ---------- */
+  #screen-wrongbook{background:var(--paper); padding:20px 22px 0;}
+  .wb-select-toggle{
+    margin-left:auto; font-size:13.5px; font-weight:700; color:var(--board);
+    padding:8px 14px; border-radius:999px; border:1.5px solid var(--paper-line); background:#fff; cursor:pointer;
+  }
+  .wb-summary{font-size:12.5px; color:var(--ink-soft); margin-bottom:12px;}
+  .wb-list{padding-bottom:14px;}
+  .wq-row{position:relative; overflow:hidden; border-radius:14px; margin-bottom:8px;}
+  .wq-row-inner{
+    background:#fff; border:1.5px solid var(--paper-line); border-radius:14px;
+    display:flex; align-items:center; gap:10px; padding:12px 14px;
+    transform:translateX(0); transition:transform .2s ease; position:relative; z-index:1; touch-action:pan-y;
+  }
+  .wq-row.selected .wq-row-inner{border-color:var(--mint); background:#F1FBF6;}
+  .wq-check{width:20px; height:20px; border-radius:6px; border:2px solid var(--paper-line); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:13px; color:#fff;}
+  .wq-row.selected .wq-check{background:var(--mint); border-color:var(--mint);}
+  .wq-info{flex:1; min-width:0;}
+  .wq-eq{font-family:'Fredoka'; font-weight:600; font-size:17px;}
+  .wq-meta{font-size:11.5px; color:var(--ink-soft); margin-top:3px;}
+  .wq-arrow{color:var(--paper-line); font-size:18px; flex-shrink:0;}
+  .wq-delete-btn{
+    position:absolute; top:0; right:0; height:100%; width:84px;
+    background:var(--coral); color:#fff; font-weight:700; font-size:13.5px;
+    display:flex; align-items:center; justify-content:center; z-index:0; cursor:pointer;
+  }
+
+  .wb-actionbar{
+    position:sticky; bottom:0; background:var(--paper); border-top:1.5px solid var(--paper-line);
+    padding:12px 0 18px; display:flex; gap:10px; align-items:center;
+  }
+  .wb-action-btn{flex:1; padding:13px 0; font-size:14.5px;}
+  .wb-select-count{font-size:13px; font-weight:700; color:var(--ink-soft); white-space:nowrap;}
+
+  /* ---------- MODALS (bottom sheet) ---------- */
+  .modal-overlay{
+    position:absolute; inset:0; background:rgba(20,40,34,0.45);
+    display:flex; align-items:flex-end; justify-content:center; z-index:50;
+    opacity:0; pointer-events:none; transition:opacity .22s ease;
+  }
+  .modal-overlay.open{opacity:1; pointer-events:auto;}
+  .modal-sheet{
+    background:#fff; width:100%; max-width:420px; border-radius:24px 24px 0 0;
+    padding:22px 24px 28px; transform:translateY(16px); transition:transform .22s ease;
+  }
+  .modal-overlay.open .modal-sheet{transform:translateY(0);}
+  .modal-title{font-family:'Fredoka'; font-weight:700; font-size:19px; margin-bottom:6px;}
+  .modal-sub{font-size:13px; color:var(--ink-soft); margin-bottom:16px; line-height:1.5;}
+  .modal-input{
+    width:100%; border:1.5px solid var(--paper-line); border-radius:14px; padding:14px 16px;
+    font-family:'Fredoka'; font-size:20px; font-weight:600; text-align:center; margin-bottom:8px;
+    -moz-appearance:textfield;
+  }
+  .modal-input-hint{font-size:12px; color:var(--ink-soft); margin-bottom:18px;}
+  .modal-btn-row{display:flex; gap:10px;}
+  .modal-btn-row .btn-primary, .modal-btn-row .btn-secondary{flex:1; padding:14px 0;}
+
+  .diff-track-light{
+    display:flex; background:var(--paper); border:1.5px solid var(--paper-line); border-radius:999px; padding:5px; width:100%; position:relative; margin-bottom:8px;
+  }
+  .diff-opt-light{
+    flex:1; text-align:center; padding:11px 0; border-radius:999px; font-size:14px; font-weight:700; color:var(--ink-soft); cursor:pointer; position:relative; z-index:1; transition:color .2s ease;
+  }
+  .diff-opt-light.active{color:#fff;}
+  .diff-thumb-light{
+    position:absolute; top:5px; left:5px; width:calc(33.333% - 3.33px); height:calc(100% - 10px);
+    background:var(--board); border-radius:999px; transition:transform .28s cubic-bezier(.4,0,.2,1); z-index:0;
+  }
+  .diff-hint-light{font-size:12.5px; color:var(--ink-soft); text-align:center; margin-bottom:18px;}
+
+  .toast{
+    position:absolute; left:50%; bottom:28px; transform:translateX(-50%) translateY(16px);
+    background:var(--board); color:var(--chalk); padding:12px 22px; border-radius:999px;
+    font-size:13.5px; opacity:0; pointer-events:none; transition:opacity .25s ease, transform .25s ease;
+    z-index:90; white-space:nowrap; max-width:88%; text-align:center;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- HOME -->
+  <section class="screen" id="screen-home">
+    <div class="home-top">
+      <button class="ghost-btn" id="btn-my-scores">📊 我的成绩</button>
+      <button class="ghost-btn" id="btn-wrongbook">📕 错题本<span class="ghost-badge" id="wb-badge" style="display:none;">0</span></button>
+    </div>
+    <div class="home-mid">
+      <div class="chalk-badge">口算速算挑战</div>
+      <div class="home-title"><span class="digits">20</span>以内<br>加减法挑战</div>
+      <div class="home-sub">共 20 道题，答对越多分数越高，难度越高留给你的时间越短，准备好了吗？</div>
+      <div class="equation-row">
+        <div class="eq-chip">7+8=?</div>
+        <div class="eq-chip">15−6=?</div>
+      </div>
+      <div class="home-summary" id="home-summary" style="display:none;"></div>
+    </div>
+    <div class="home-bottom">
+      <div>
+        <div class="diff-track" id="diff-track">
+          <div class="diff-thumb" id="diff-thumb"></div>
+          <div class="diff-opt active" data-diff="low">低难度</div>
+          <div class="diff-opt" data-diff="mid">中难度</div>
+          <div class="diff-opt" data-diff="high">高难度</div>
+        </div>
+        <div class="diff-hint" id="diff-hint" style="text-align:center; margin-top:8px;">每题作答时间 8 秒</div>
+      </div>
+      <button class="start-btn" id="btn-start">选择难度，开始挑战 →</button>
+    </div>
+  </section>
+
+  <!-- GAME -->
+  <section class="screen hidden" id="screen-game">
+    <div class="game-top">
+      <div class="progress-wrap">
+        <div class="progress-label" id="progress-label">第 1 / 20 题</div>
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:5%"></div></div>
+      </div>
+      <div class="score-pill" id="score-pill">✓ 0 　✗ 0</div>
+    </div>
+
+    <div class="ring-wrap">
+      <svg class="ring-svg" viewBox="0 0 200 200">
+        <circle class="ring-track" cx="100" cy="100" r="88"></circle>
+        <circle class="ring-fill" id="ring-fill" cx="100" cy="100" r="88"
+          stroke-dasharray="553" stroke-dashoffset="0"></circle>
+      </svg>
+      <div class="eq-card" id="eq-card">7 + 8</div>
+    </div>
+
+    <div class="answer-display placeholder" id="answer-display">输入答案</div>
+
+    <div class="keypad" id="keypad">
+      <div class="key" data-k="1">1</div><div class="key" data-k="2">2</div><div class="key" data-k="3">3</div>
+      <div class="key" data-k="4">4</div><div class="key" data-k="5">5</div><div class="key" data-k="6">6</div>
+      <div class="key" data-k="7">7</div><div class="key" data-k="8">8</div><div class="key" data-k="9">9</div>
+      <div class="key del" data-k="del">⌫</div><div class="key" data-k="0">0</div><div class="key confirm" data-k="ok">✓</div>
+    </div>
+  </section>
+
+  <!-- RESULT -->
+  <section class="screen hidden" id="screen-result">
+    <div class="result-card">
+      <div class="result-eyebrow" id="result-eyebrow">挑战完成</div>
+      <div class="score-circle" id="score-circle" style="--pct:0">
+        <div class="score-num" id="score-num">0</div>
+      </div>
+      <div class="score-sub">满分 100 分</div>
+      <div class="result-stats">
+        <div class="stat-box ok"><div class="v" id="res-correct">0</div><div class="l">答对</div></div>
+        <div class="stat-box no"><div class="v" id="res-wrong">0</div><div class="l">答错</div></div>
+        <div class="stat-box"><div class="v" id="res-acc">0%</div><div class="l">正确率</div></div>
+      </div>
+      <div class="result-btns">
+        <button class="btn-primary" id="btn-retry">再来一次</button>
+        <button class="btn-secondary" id="btn-view-stats">查看我的成绩</button>
+        <button class="btn-secondary" id="btn-home">返回首页</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATS -->
+  <section class="screen hidden" id="screen-stats">
+    <div class="stats-top">
+      <div class="back-btn" id="btn-stats-back">←</div>
+      <div class="stats-title">我的成绩</div>
+    </div>
+
+    <div id="stats-loading" class="empty-note">正在加载成绩数据…</div>
+
+    <div id="stats-body" style="display:none;">
+      <div class="summary-row">
+        <div class="summary-box"><div class="v" id="sum-games">0</div><div class="l">总场次</div></div>
+        <div class="summary-box"><div class="v" id="sum-acc">0%</div><div class="l">总体正确率</div></div>
+        <div class="summary-box"><div class="v" id="sum-best">0</div><div class="l">最高分</div></div>
+      </div>
+
+      <div class="chart-card" id="pie-card">
+        <div class="chart-title">整体答题分布</div>
+        <div class="pie-row">
+          <svg width="120" height="120" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="48" fill="none" stroke="#D64550" stroke-width="20"></circle>
+            <circle id="pie-correct" cx="60" cy="60" r="48" fill="none" stroke="#47B881" stroke-width="20"
+              stroke-dasharray="0 302" transform="rotate(-90 60 60)"></circle>
+          </svg>
+          <div class="pie-legend">
+            <div class="legend-item"><span class="legend-dot" style="background:#47B881"></span>答对<span class="num-val" id="pie-correct-num">0</span></div>
+            <div class="legend-item"><span class="legend-dot" style="background:#D64550"></span>答错<span class="num-val" id="pie-wrong-num">0</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-title">近期成绩趋势</div>
+        <svg id="bar-chart" width="100%" height="140" viewBox="0 0 320 140"></svg>
+      </div>
+
+      <div class="chart-title" style="margin-bottom:10px;">历史记录</div>
+      <div class="records-list" id="records-list"></div>
+
+      <div class="clear-link" id="btn-clear">清除全部记录</div>
+    </div>
+
+    <div id="stats-empty" class="empty-note" style="display:none;">还没有挑战记录，快去完成第一场挑战吧！</div>
+  </section>
+
+  <!-- WRONGBOOK -->
+  <section class="screen hidden" id="screen-wrongbook">
+    <div class="stats-top">
+      <div class="back-btn" id="btn-wb-back">←</div>
+      <div class="stats-title">错题本</div>
+      <div class="wb-select-toggle" id="btn-wb-select-toggle">多选</div>
+    </div>
+
+    <div id="wb-loading" class="empty-note">正在加载错题数据…</div>
+    <div id="wb-empty" class="empty-note" style="display:none;">还没有错题，继续保持！</div>
+
+    <div id="wb-body" style="display:none; flex:1; overflow-y:auto; min-height:0;">
+      <div class="wb-summary" id="wb-summary"></div>
+      <div class="wb-list" id="wb-list"></div>
+    </div>
+
+    <div class="wb-actionbar" id="wb-actionbar-browse" style="display:none;">
+      <button class="btn-secondary wb-action-btn" id="btn-wb-smart">🎯 智能选题</button>
+      <button class="btn-primary wb-action-btn" id="btn-wb-clear">清空错题本</button>
+    </div>
+    <div class="wb-actionbar" id="wb-actionbar-select" style="display:none;">
+      <div class="wb-select-count" id="wb-select-count">已选 0</div>
+      <button class="btn-secondary wb-action-btn" id="btn-wb-delete-selected">删除所选</button>
+      <button class="btn-primary wb-action-btn" id="btn-wb-start-selected">开始练习</button>
+    </div>
+  </section>
+
+  <!-- SMART SELECTION MODAL -->
+  <div class="modal-overlay" id="modal-smart">
+    <div class="modal-sheet">
+      <div class="modal-title">🎯 智能选题</div>
+      <div class="modal-sub">输入你想重做的错题数量，系统会自动挑选最需要复习的题目。</div>
+      <input class="modal-input" id="smart-input" type="tel" inputmode="numeric" placeholder="例如 10">
+      <div class="modal-input-hint" id="smart-input-hint">错题本共有 0 道题可选</div>
+      <div class="modal-btn-row">
+        <button class="btn-secondary" id="btn-smart-cancel">取消</button>
+        <button class="btn-primary" id="btn-smart-next">下一步</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WRONGBOOK DIFFICULTY MODAL -->
+  <div class="modal-overlay" id="modal-diff2">
+    <div class="modal-sheet">
+      <div class="modal-title">选择难度</div>
+      <div class="modal-sub" id="diff2-count-sub">即将复习 0 道错题</div>
+      <div class="diff-track-light" id="diff-track-2">
+        <div class="diff-thumb-light" id="diff-thumb-2"></div>
+        <div class="diff-opt-light active" data-diff="low">低难度</div>
+        <div class="diff-opt-light" data-diff="mid">中难度</div>
+        <div class="diff-opt-light" data-diff="high">高难度</div>
+      </div>
+      <div class="diff-hint-light" id="diff-hint-2">每题作答时间 8 秒</div>
+      <div class="modal-btn-row">
+        <button class="btn-secondary" id="btn-diff2-cancel">取消</button>
+        <button class="btn-primary" id="btn-diff2-start">开始练习</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CUSTOM CONFIRM MODAL (replaces window.confirm, which sandboxed iframes can silently block) -->
+  <div class="modal-overlay" id="modal-confirm">
+    <div class="modal-sheet">
+      <div class="modal-title" id="confirm-title">确认操作</div>
+      <div class="modal-sub" id="confirm-msg">确定要执行此操作吗？</div>
+      <div class="modal-btn-row">
+        <button class="btn-secondary" id="btn-confirm-cancel">取消</button>
+        <button class="btn-primary" id="btn-confirm-ok" style="background:var(--coral);">删除</button>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------------- config ----------------
+  var DIFF_TIME = { low: 8000, mid: 5000, high: 3000 };
+  var DIFF_LABEL = { low: '低难度', mid: '中难度', high: '高难度' };
+  var TOTAL_Q = 20;
+  var RING_CIRC = 553; // 2*pi*88
+  var MASTER_THRESHOLD = 3; // answer a wrongbook question right 3 times in review and it graduates out
+
+  // ---------------- sound engine (synthesized, no external audio files needed) ----------------
+  // IMPORTANT: every function here is wrapped so a sound failure (blocked
+  // AudioContext, sandbox restrictions, browser limits, etc.) can NEVER throw
+  // and interrupt game logic. An earlier version let an audio exception abort
+  // handleTimeout() mid-way through, leaving state.locked stuck at true forever
+  // (buttons look "dead" and the timeout never reveals the answer / advances).
+  var audioCtx = null;
+  function getAudioCtx(){
+    try {
+      if (!audioCtx){
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(function(){});
+      return audioCtx;
+    } catch(e){
+      return null;
+    }
+  }
+  function playTone(freq, duration, type, volume, delay){
+    try {
+      var ctx = getAudioCtx();
+      if (!ctx) return;
+      var startAt = ctx.currentTime + (delay||0);
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, startAt);
+      gain.gain.setValueAtTime(0.0001, startAt);
+      gain.gain.exponentialRampToValueAtTime(volume||0.12, startAt + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(startAt);
+      osc.stop(startAt + duration + 0.02);
+    } catch(e){
+      // swallow: sound is a nice-to-have, never allowed to break gameplay
+    }
+  }
+  function playClickSound(){ playTone(720, 0.06, 'square', 0.05); }
+  function playCorrectSound(){
+    playTone(880, 0.11, 'sine', 0.13);
+    playTone(1175, 0.16, 'sine', 0.12, 0.09);
+  }
+  function playWrongSound(){
+    playTone(200, 0.24, 'sawtooth', 0.09);
+    playTone(160, 0.28, 'sawtooth', 0.07, 0.05);
+  }
+  function playFinishSound(){
+    playTone(659, 0.12, 'sine', 0.12, 0);
+    playTone(784, 0.12, 'sine', 0.12, 0.1);
+    playTone(988, 0.22, 'sine', 0.14, 0.2);
+  }
+  // Play a click sound for any generic button tap (delegated so future buttons
+  // are covered automatically). Keypad keys are handled inside handleKey()
+  // instead, so they aren't double-counted here.
+  document.addEventListener('click', function(e){
+    try {
+      var t = e.target.closest('.start-btn, .ghost-btn, .back-btn, .btn-primary, .btn-secondary, .diff-opt, .diff-opt-light, .wb-select-toggle, .clear-link, .wq-delete-btn');
+      if (t) playClickSound();
+    } catch(e){}
+  }, true);
+
+  var state = {
+    mode: 'normal',        // 'normal' | 'wrongbook'
+    difficulty: 'low',
+    qIndex: 0,
+    correct: 0,
+    wrong: 0,
+    sessionTotal: TOTAL_Q,
+    currentProblem: null,
+    currentAnswer: 0,
+    inputStr: '',
+    timerHandle: null,
+    colorHandles: [],
+    locked: false,
+    wrongQueue: [],
+    wbSelectMode: false,
+    wbSelected: {},
+    wbPendingQueue: [],
+    wbDifficulty: 'low'
+  };
+
+  // ---------------- element refs ----------------
+  var screens = {
+    home: document.getElementById('screen-home'),
+    game: document.getElementById('screen-game'),
+    result: document.getElementById('screen-result'),
+    stats: document.getElementById('screen-stats'),
+    wrongbook: document.getElementById('screen-wrongbook')
+  };
+  var showHideTimer = null;
+  function show(name){
+    Object.keys(screens).forEach(function(k){
+      var el = screens[k];
+      if (k === name){
+        el.style.display = 'flex';
+        void el.offsetHeight; // force reflow so the fade/slide-in transition actually plays
+        el.classList.remove('hidden');
+      } else {
+        el.classList.add('hidden');
+      }
+    });
+    // Once the fade-out transition finishes, fully remove inactive screens
+    // from layout/paint (display:none) instead of leaving them sitting at
+    // opacity:0 forever — that was forcing the browser to keep computing
+    // style/layout/paint for 5 stacked full-screen panels at all times,
+    // which is what caused the sluggishness.
+    if (showHideTimer) clearTimeout(showHideTimer);
+    showHideTimer = setTimeout(function(){
+      Object.keys(screens).forEach(function(k){
+        if (k !== name) screens[k].style.display = 'none';
+      });
+    }, 300);
+  }
+
+  // ---------------- difficulty selector ----------------
+  var diffOpts = document.querySelectorAll('.diff-opt');
+  var diffThumb = document.getElementById('diff-thumb');
+  var diffHint = document.getElementById('diff-hint');
+  var diffPositions = { low: 0, mid: 1, high: 2 };
+  var diffTimeLabel = { low:'8 秒', mid:'5 秒', high:'3 秒' };
+
+  function setDifficulty(d){
+    state.difficulty = d;
+    diffOpts.forEach(function(el){ el.classList.toggle('active', el.dataset.diff === d); });
+    diffThumb.style.transform = 'translateX(' + (diffPositions[d]*100) + '%)';
+    diffHint.textContent = '每题作答时间 ' + diffTimeLabel[d];
+  }
+  diffOpts.forEach(function(el){
+    el.addEventListener('click', function(){ setDifficulty(el.dataset.diff); });
+  });
+  setDifficulty('low');
+  show('home'); // sets initial display states so hidden screens aren't kept in the render tree
+
+  document.getElementById('btn-start').addEventListener('click', function(){
+    state.mode = 'normal';
+    state.sessionTotal = TOTAL_Q;
+    startGame();
+  });
+  document.getElementById('btn-my-scores').addEventListener('click', function(){
+    openStats();
+  });
+  document.getElementById('btn-wrongbook').addEventListener('click', function(){
+    openWrongBook();
+  });
+
+  // ---------------- problem generation ----------------
+  // Difficulty only ever changes the per-question time limit (see DIFF_TIME).
+  // The problems themselves are always drawn from the hardest recognized
+  // category of "20以内加减法": 进位加法 (carrying addition) and 退位减法
+  // (borrowing subtraction). These are the standard hardest tier in the
+  // elementary curriculum for this number range — every problem forces an
+  // actual carry or borrow, so nothing simple like 0-0, 1-0, 2-2, 5-3 can
+  // ever appear, at any difficulty level.
+  function genProblem(){
+    var isAdd = Math.random() < 0.5;
+    var a, b, answer;
+    if (isAdd){
+      // 进位加法：两个一位数相加，个位必须进位，和固定落在 11-18
+      a = 2 + Math.floor(Math.random()*8); // a: 2-9
+      var lowerB = 11 - a;                 // smallest b that still forces a carry
+      b = lowerB + Math.floor(Math.random()*(9-lowerB+1)); // b: lowerB-9
+      answer = a + b;
+      return { a:a, b:b, opSym:'+', answer:answer };
+    } else {
+      // 退位减法：十几（或20）减一位数，个位不够减，必须向十位借位
+      var onesA;
+      do {
+        a = 11 + Math.floor(Math.random()*10); // a: 11-20
+        onesA = a % 10;                        // ones digit of a (20 -> 0)
+      } while (onesA >= 9);                    // 19 has no valid single-digit b, resample
+      var lowerBSub = onesA + 1;               // smallest b that still forces a borrow
+      b = lowerBSub + Math.floor(Math.random()*(9-lowerBSub+1)); // b: lowerBSub-9
+      answer = a - b;
+      return { a:a, b:b, opSym:'−', answer:answer };
+    }
+  }
+
+  // ---------------- game flow ----------------
+  var eqCard = document.getElementById('eq-card');
+  var ringFill = document.getElementById('ring-fill');
+  var answerDisplay = document.getElementById('answer-display');
+  var progressLabel = document.getElementById('progress-label');
+  var progressFill = document.getElementById('progress-fill');
+  var scorePill = document.getElementById('score-pill');
+  var gameActive = false;
+
+  function startGame(){
+    state.qIndex = 0;
+    state.correct = 0;
+    state.wrong = 0;
+    gameActive = true;
+    show('game');
+    nextQuestion();
+  }
+
+  function updateHUD(){
+    progressLabel.textContent = '第 ' + (state.qIndex+1) + ' / ' + state.sessionTotal + ' 题';
+    progressFill.style.width = (((state.qIndex)/state.sessionTotal)*100) + '%';
+    scorePill.textContent = '✓ ' + state.correct + '　✗ ' + state.wrong;
+  }
+
+  function clearColorHandles(){
+    state.colorHandles.forEach(function(h){ clearTimeout(h); });
+    state.colorHandles = [];
+  }
+
+  function nextQuestion(){
+    if (state.qIndex >= state.sessionTotal){
+      finishGame();
+      return;
+    }
+    state.locked = false;
+    state.inputStr = '';
+    updateAnswerDisplay();
+    updateHUD();
+
+    var p = (state.mode === 'wrongbook') ? state.wrongQueue[state.qIndex] : genProblem();
+    state.currentProblem = p;
+    state.currentAnswer = p.answer;
+    eqCard.textContent = p.a + ' ' + p.opSym + ' ' + p.b;
+    eqCard.className = 'eq-card';
+
+    var duration = DIFF_TIME[state.difficulty];
+
+    // reset ring
+    ringFill.style.transition = 'none';
+    ringFill.style.stroke = '#47B881';
+    ringFill.style.strokeDashoffset = '0';
+    // force reflow
+    void ringFill.getBoundingClientRect();
+    ringFill.style.transition = 'stroke-dashoffset ' + duration + 'ms linear, stroke .25s linear';
+    ringFill.style.strokeDashoffset = String(RING_CIRC);
+
+    clearColorHandles();
+    state.colorHandles.push(setTimeout(function(){ ringFill.style.stroke = '#EFB93E'; }, duration*0.5));
+    state.colorHandles.push(setTimeout(function(){ ringFill.style.stroke = '#D64550'; }, duration*0.8));
+
+    if (state.timerHandle) clearTimeout(state.timerHandle);
+    state.timerHandle = setTimeout(function(){ handleTimeout(); }, duration);
+  }
+
+  function updateAnswerDisplay(){
+    if (state.inputStr.length === 0){
+      answerDisplay.textContent = '输入答案';
+      answerDisplay.classList.add('placeholder');
+    } else {
+      answerDisplay.textContent = state.inputStr;
+      answerDisplay.classList.remove('placeholder');
+    }
+  }
+
+  function handleTimeout(){
+    if (state.locked) return;
+    state.locked = true;
+    try {
+      state.wrong++;
+      addOrUpdateWrong(state.currentProblem);
+      flashCard(false);
+    } finally {
+      // finally guarantees this always runs, so a stray error above can
+      // never leave state.locked stuck at true (which is what froze the
+      // keypad/submit button) — the question always advances.
+      advanceAfterDelay();
+    }
+  }
+
+  function submitAnswer(){
+    if (state.locked) return;
+    if (state.inputStr.length === 0) return;
+    state.locked = true;
+    if (state.timerHandle) clearTimeout(state.timerHandle);
+    clearColorHandles();
+    try {
+      var val = parseInt(state.inputStr, 10);
+      var isCorrect = (val === state.currentAnswer);
+      if (isCorrect){
+        state.correct++;
+        if (state.mode === 'wrongbook') registerCorrectInReview(state.currentProblem);
+      } else {
+        state.wrong++;
+        addOrUpdateWrong(state.currentProblem);
+      }
+      flashCard(isCorrect);
+    } finally {
+      advanceAfterDelay();
+    }
+  }
+
+  function flashCard(isCorrect){
+    eqCard.classList.add(isCorrect ? 'eq-flash-correct' : 'eq-flash-wrong');
+    if (isCorrect){
+      playCorrectSound();
+    } else {
+      eqCard.textContent = '答案 ' + state.currentAnswer;
+      playWrongSound();
+    }
+  }
+
+  function advanceAfterDelay(){
+    setTimeout(function(){
+      state.qIndex++;
+      nextQuestion();
+    }, 550);
+  }
+
+  // keypad + keyboard input
+  document.getElementById('keypad').addEventListener('click', function(e){
+    var k = e.target.getAttribute('data-k');
+    if (!k) return;
+    handleKey(k);
+  });
+  function handleKey(k){
+    if (state.locked) return;
+    playClickSound();
+    if (k === 'del'){
+      state.inputStr = state.inputStr.slice(0, -1);
+      updateAnswerDisplay();
+    } else if (k === 'ok'){
+      submitAnswer();
+    } else {
+      if (state.inputStr.length >= 2) return;
+      state.inputStr += k;
+      updateAnswerDisplay();
+    }
+  }
+  // Single source of truth for physical-keyboard input too: just calls
+  // handleKey, same as tapping the on-screen keypad. No hidden <input>
+  // is focused, so no on-screen system keyboard pops up and no native
+  // value ever needs to be read back / synced (that dual-write was what
+  // caused digits to occasionally appear reordered).
+  document.addEventListener('keydown', function(e){
+    if (!gameActive) return;
+    if (e.key >= '0' && e.key <= '9'){ handleKey(e.key); e.preventDefault(); }
+    else if (e.key === 'Backspace'){ handleKey('del'); e.preventDefault(); }
+    else if (e.key === 'Enter'){ handleKey('ok'); e.preventDefault(); }
+  });
+
+  // ---------------- result ----------------
+  function finishGame(){
+    gameActive = false;
+    playFinishSound();
+    var score = Math.round((state.correct/state.sessionTotal)*100);
+    var acc = score;
+
+    document.getElementById('score-circle').style.setProperty('--pct', score);
+    document.getElementById('score-num').textContent = score;
+    document.getElementById('res-correct').textContent = state.correct;
+    document.getElementById('res-wrong').textContent = state.wrong;
+    document.getElementById('res-acc').textContent = acc + '%';
+
+    var midBtn = document.getElementById('btn-view-stats');
+    var retryBtn = document.getElementById('btn-retry');
+    var eyebrow = document.getElementById('result-eyebrow');
+
+    if (state.mode === 'wrongbook'){
+      eyebrow.textContent = '错题复习完成';
+      retryBtn.textContent = '再练一次';
+      midBtn.textContent = '返回错题本';
+      midBtn.onclick = function(){ openWrongBook(); };
+    } else {
+      eyebrow.textContent = '挑战完成';
+      retryBtn.textContent = '再来一次';
+      midBtn.textContent = '查看我的成绩';
+      midBtn.onclick = function(){ openStats(); };
+
+      saveRecord({
+        ts: Date.now(),
+        date: formatDate(new Date()),
+        difficulty: state.difficulty,
+        score: score,
+        correct: state.correct,
+        wrong: state.wrong,
+        accuracy: acc
+      });
+    }
+
+    show('result');
+  }
+
+  function formatDate(d){
+    var y = d.getFullYear(), m = d.getMonth()+1, day = d.getDate();
+    return y + '-' + (m<10?'0'+m:m) + '-' + (day<10?'0'+day:day);
+  }
+
+  document.getElementById('btn-retry').addEventListener('click', startGame);
+  document.getElementById('btn-home').addEventListener('click', function(){
+    show('home');
+    refreshHome();
+  });
+  document.getElementById('btn-stats-back').addEventListener('click', function(){
+    show('home');
+    refreshHome();
+  });
+  document.getElementById('btn-wb-back').addEventListener('click', function(){
+    show('home');
+    refreshHome();
+  });
+
+  // ---------------- custom confirm / toast ----------------
+  // Sandboxed iframes (like the one artifacts render in) frequently block
+  // window.confirm() and window.alert() outright — the call either throws
+  // or silently no-ops, which made every delete button that gated on
+  // confirm() look like it "did nothing" when clicked. These replacements
+  // are plain DOM/CSS, so they always work regardless of sandboxing.
+  var modalConfirm = document.getElementById('modal-confirm');
+  var confirmMsgEl = document.getElementById('confirm-msg');
+  var confirmOkBtn = document.getElementById('btn-confirm-ok');
+  var confirmCancelBtn = document.getElementById('btn-confirm-cancel');
+  function showConfirm(msg, onOk){
+    confirmMsgEl.textContent = msg;
+    modalConfirm.classList.add('open');
+    function cleanup(){
+      modalConfirm.classList.remove('open');
+      confirmOkBtn.removeEventListener('click', okHandler);
+      confirmCancelBtn.removeEventListener('click', cancelHandler);
+    }
+    function okHandler(){ cleanup(); onOk(); }
+    function cancelHandler(){ cleanup(); }
+    confirmOkBtn.addEventListener('click', okHandler);
+    confirmCancelBtn.addEventListener('click', cancelHandler);
+  }
+  var toastEl = document.getElementById('toast');
+  var toastTimer = null;
+  function showToast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 2400);
+  }
+
+  // ---------------- storage ----------------
+  function loadRecords(){
+    return window.storage.get('records', false).then(function(res){
+      if (!res || !res.value) return [];
+      try { return JSON.parse(res.value); } catch(e){ return []; }
+    }).catch(function(){ return []; });
+  }
+  function saveRecords(arr){
+    return window.storage.set('records', JSON.stringify(arr), false)
+      .then(function(res){ return !!res; })
+      .catch(function(){ return false; });
+  }
+  function saveRecord(rec){
+    loadRecords().then(function(arr){
+      arr.push(rec);
+      if (arr.length > 200) arr = arr.slice(arr.length-200);
+      saveRecords(arr);
+    });
+  }
+
+  // ---------------- wrongbook storage ----------------
+  // Every wrong answer (in a normal challenge OR a wrongbook review) is
+  // written straight to cloud storage under its own key, 'wrongbook'.
+  // Nothing here is ever cleared automatically — only the manual
+  // "清空错题本" button (single-question delete / batch delete / clear all)
+  // removes anything, and each of those always asks for confirmation first.
+  function pKey(p){ return p.a + p.opSym + p.b; }
+
+  function loadWrongBook(){
+    return window.storage.get('wrongbook', false).then(function(res){
+      if (!res || !res.value) return [];
+      try { return JSON.parse(res.value); } catch(e){ return []; }
+    }).catch(function(){ return []; });
+  }
+  function saveWrongBook(arr){
+    return window.storage.set('wrongbook', JSON.stringify(arr), false)
+      .then(function(res){ return !!res; })
+      .catch(function(){ return false; });
+  }
+
+  // Wrong answer (from a normal challenge or a wrongbook review): add a new
+  // entry, or bump the count and reset its correct-streak if it's already there.
+  function addOrUpdateWrong(p){
+    if (!p) return;
+    var key = pKey(p);
+    loadWrongBook().then(function(arr){
+      var existing = arr.filter(function(e){ return e.id === key; })[0];
+      if (existing){
+        existing.wrongCount = (existing.wrongCount||0) + 1;
+        existing.correctStreak = 0;
+        existing.lastWrongTs = Date.now();
+      } else {
+        arr.push({
+          id: key, a: p.a, b: p.b, opSym: p.opSym, answer: p.answer,
+          wrongCount: 1, correctStreak: 0, lastWrongTs: Date.now()
+        });
+      }
+      saveWrongBook(arr);
+    });
+  }
+
+  // Correct answer during a wrongbook review: count it toward graduation.
+  // After MASTER_THRESHOLD correct answers in review, the question is
+  // considered mastered and quietly removed from the wrongbook.
+  function registerCorrectInReview(p){
+    if (!p) return;
+    var key = pKey(p);
+    loadWrongBook().then(function(arr){
+      var idx = -1;
+      for (var i=0;i<arr.length;i++){ if (arr[i].id === key){ idx = i; break; } }
+      if (idx === -1) return;
+      arr[idx].correctStreak = (arr[idx].correctStreak||0) + 1;
+      if (arr[idx].correctStreak >= MASTER_THRESHOLD){
+        arr.splice(idx, 1);
+      }
+      saveWrongBook(arr);
+    });
+  }
+
+  // ---------------- stats screen ----------------
+  function openStats(){
+    show('stats');
+    document.getElementById('stats-loading').style.display = 'block';
+    document.getElementById('stats-body').style.display = 'none';
+    document.getElementById('stats-empty').style.display = 'none';
+
+    loadRecords().then(function(arr){
+      document.getElementById('stats-loading').style.display = 'none';
+      if (!arr || arr.length === 0){
+        document.getElementById('stats-empty').style.display = 'block';
+        return;
+      }
+      document.getElementById('stats-body').style.display = 'block';
+      renderStats(arr);
+    });
+  }
+
+  function renderStats(arr){
+    var totalGames = arr.length;
+    var totalCorrect = 0, totalWrong = 0, best = 0;
+    arr.forEach(function(r){
+      totalCorrect += r.correct;
+      totalWrong += r.wrong;
+      if (r.score > best) best = r.score;
+    });
+    var totalQ = totalCorrect + totalWrong;
+    var overallAcc = totalQ > 0 ? Math.round((totalCorrect/totalQ)*100) : 0;
+
+    document.getElementById('sum-games').textContent = totalGames;
+    document.getElementById('sum-acc').textContent = overallAcc + '%';
+    document.getElementById('sum-best').textContent = best;
+
+    // pie chart
+    var circ = 2*Math.PI*48;
+    var correctLen = totalQ > 0 ? (totalCorrect/totalQ)*circ : 0;
+    document.getElementById('pie-correct').setAttribute('stroke-dasharray', correctLen.toFixed(1) + ' ' + circ.toFixed(1));
+    document.getElementById('pie-correct-num').textContent = totalCorrect;
+    document.getElementById('pie-wrong-num').textContent = totalWrong;
+
+    // bar chart: last 10 games
+    var recent = arr.slice(-10);
+    var svg = document.getElementById('bar-chart');
+    var W = 320, H = 140, padBottom = 22, padTop = 10;
+    var n = recent.length;
+    var gap = 8;
+    var barW = Math.min(28, (W - gap*(n+1)) / n);
+    var usableW = barW*n + gap*(n+1);
+    var startX = (W - usableW)/2 + gap;
+    var maxH = H - padBottom - padTop;
+
+    var svgParts = [];
+    recent.forEach(function(r, i){
+      var barH = Math.max(4, (r.score/100)*maxH);
+      var x = startX + i*(barW+gap);
+      var y = H - padBottom - barH;
+      var color = r.score >= 90 ? '#47B881' : (r.score >= 60 ? '#EFB93E' : '#D64550');
+      svgParts.push('<rect x="'+x+'" y="'+y+'" width="'+barW+'" height="'+barH+'" rx="5" fill="'+color+'"></rect>');
+      svgParts.push('<text x="'+(x+barW/2)+'" y="'+(H-padBottom+14)+'" font-size="9" fill="#5B6A63" text-anchor="middle" font-family="Fredoka">'+(i+1)+'</text>');
+      svgParts.push('<text x="'+(x+barW/2)+'" y="'+(y-5)+'" font-size="10" fill="#1E2A26" text-anchor="middle" font-family="Fredoka" font-weight="600">'+r.score+'</text>');
+    });
+    svg.innerHTML = svgParts.join('');
+
+    // records list, most recent first
+    var listEl = document.getElementById('records-list');
+    var listHtml = arr.slice().reverse().slice(0, 30).map(function(r){
+      var color = r.score >= 90 ? '#47B881' : (r.score >= 60 ? '#D9A22B' : '#D64550');
+      return '<div class="record-row">' +
+        '<div class="record-left"><div class="record-date">'+r.date+'</div>' +
+        '<div class="record-diff">'+(DIFF_LABEL[r.difficulty]||r.difficulty)+' · 正确率 '+r.accuracy+'%</div></div>' +
+        '<div class="record-score" style="color:'+color+'">'+r.score+'</div>' +
+        '</div>';
+    }).join('');
+    listEl.innerHTML = listHtml;
+  }
+
+  document.getElementById('btn-clear').addEventListener('click', function(){
+    showConfirm('确定要清除全部历史记录吗？此操作无法撤销。', function(){
+      saveRecords([]).then(function(ok){
+        if (!ok) return saveRecords([]); // one retry in case of a transient failure
+        return true;
+      }).then(function(ok){
+        if (!ok){
+          showToast('删除失败，请检查网络后重试。');
+        }
+        openStats(); // always re-read from the cloud so the screen reflects real state
+        refreshHome();
+      });
+    });
+  });
+
+  // ---------------- startup: show cloud-backed data on the home screen ----------------
+  // This only ever READS from storage. Nothing in this program clears or
+  // resets cloud data automatically — the only way records or wrongbook
+  // entries are removed is an explicit, confirmed action you take yourself.
+  function renderHomeSummary(arr){
+    var el = document.getElementById('home-summary');
+    if (!arr || arr.length === 0){ el.style.display = 'none'; return; }
+    var best = 0;
+    arr.forEach(function(r){ if (r.score > best) best = r.score; });
+    var last = arr[arr.length-1];
+    el.innerHTML = '☁️ 云端已保存 <b>' + arr.length + '</b> 场记录　最高分 <b>' + best +
+      '</b>　上次 <b>' + last.score + '</b> 分';
+    el.style.display = 'flex';
+  }
+  function renderWbBadge(arr){
+    var badge = document.getElementById('wb-badge');
+    if (!arr || arr.length === 0){ badge.style.display = 'none'; return; }
+    badge.textContent = arr.length > 99 ? '99+' : String(arr.length);
+    badge.style.display = 'flex';
+  }
+  function refreshHome(){
+    loadRecords().then(renderHomeSummary);
+    loadWrongBook().then(renderWbBadge);
+  }
+  refreshHome();
+
+  // ==================== WRONGBOOK SCREEN ====================
+  var wbListEl = document.getElementById('wb-list');
+  var wbCurrentArr = []; // the currently-rendered wrongbook data, kept in memory for select/delete ops
+
+  function openWrongBook(){
+    show('wrongbook');
+    exitSelectMode();
+    document.getElementById('wb-loading').style.display = 'block';
+    document.getElementById('wb-empty').style.display = 'none';
+    document.getElementById('wb-body').style.display = 'none';
+    document.getElementById('wb-actionbar-browse').style.display = 'none';
+
+    loadWrongBook().then(function(arr){
+      wbCurrentArr = arr;
+      document.getElementById('wb-loading').style.display = 'none';
+      renderWbBadge(arr);
+      if (!arr || arr.length === 0){
+        document.getElementById('wb-empty').style.display = 'block';
+        return;
+      }
+      document.getElementById('wb-body').style.display = 'block';
+      document.getElementById('wb-actionbar-browse').style.display = 'flex';
+      renderWrongList(arr);
+    });
+  }
+
+  function renderWrongList(arr){
+    document.getElementById('wb-summary').textContent = '共 ' + arr.length + ' 道错题';
+    var sorted = arr.slice().sort(function(a,b){ return b.lastWrongTs - a.lastWrongTs; });
+    var html = sorted.map(function(r){
+      var isSel = !!state.wbSelected[r.id];
+      return '<div class="wq-row' + (isSel?' selected':'') + '" data-id="' + r.id + '">' +
+        '<div class="wq-row-inner">' +
+          '<div class="wq-check" style="display:' + (state.wbSelectMode?'flex':'none') + ';">' + (isSel?'✓':'') + '</div>' +
+          '<div class="wq-info">' +
+            '<div class="wq-eq">' + r.a + ' ' + r.opSym + ' ' + r.b + ' = ?　<span style="color:var(--ink-soft); font-weight:500; font-size:14px;">(' + r.answer + ')</span></div>' +
+            '<div class="wq-meta">答错 ' + r.wrongCount + ' 次 · 最近 ' + formatDate(new Date(r.lastWrongTs)) + '</div>' +
+          '</div>' +
+          '<div class="wq-arrow" style="display:' + (state.wbSelectMode?'none':'block') + ';">›</div>' +
+        '</div>' +
+        '<div class="wq-delete-btn" data-del="' + r.id + '">删除</div>' +
+      '</div>';
+    }).join('');
+    wbListEl.innerHTML = html;
+  }
+
+  // ---- select mode ----
+  function enterSelectMode(){
+    state.wbSelectMode = true;
+    state.wbSelected = {};
+    document.getElementById('btn-wb-select-toggle').textContent = '取消';
+    document.getElementById('wb-actionbar-browse').style.display = 'none';
+    document.getElementById('wb-actionbar-select').style.display = 'flex';
+    updateSelectCount();
+    renderWrongList(wbCurrentArr);
+  }
+  function exitSelectMode(){
+    state.wbSelectMode = false;
+    state.wbSelected = {};
+    document.getElementById('btn-wb-select-toggle').textContent = '多选';
+    document.getElementById('wb-actionbar-select').style.display = 'none';
+    if (wbCurrentArr.length > 0) document.getElementById('wb-actionbar-browse').style.display = 'flex';
+    if (wbCurrentArr.length > 0) renderWrongList(wbCurrentArr);
+  }
+  document.getElementById('btn-wb-select-toggle').addEventListener('click', function(){
+    if (state.wbSelectMode) exitSelectMode(); else enterSelectMode();
+  });
+  function updateSelectCount(){
+    var n = Object.keys(state.wbSelected).length;
+    document.getElementById('wb-select-count').textContent = '已选 ' + n;
+    document.getElementById('btn-wb-delete-selected').style.opacity = n>0 ? '1' : '.5';
+    document.getElementById('btn-wb-start-selected').style.opacity = n>0 ? '1' : '.5';
+  }
+  function toggleSelect(id){
+    if (state.wbSelected[id]) delete state.wbSelected[id];
+    else state.wbSelected[id] = true;
+    updateSelectCount();
+    renderWrongList(wbCurrentArr);
+  }
+
+  // ---- swipe-to-delete (disabled while in select mode) ----
+  var swipe = { dragging:false, id:null, startX:0, rowInner:null, openId:null, raf:null, pendingDx:0 };
+  function closeOpenRow(){
+    if (!swipe.openId) return;
+    var openRow = wbListEl.querySelector('.wq-row[data-id="' + swipe.openId + '"] .wq-row-inner');
+    if (openRow) openRow.style.transform = 'translateX(0)';
+    swipe.openId = null;
+  }
+  wbListEl.addEventListener('pointerdown', function(e){
+    if (state.wbSelectMode) return;
+    var rowInner = e.target.closest('.wq-row-inner');
+    if (!rowInner) return;
+    var row = rowInner.parentElement;
+    if (swipe.openId && swipe.openId !== row.dataset.id) closeOpenRow();
+    swipe.dragging = true;
+    swipe.id = row.dataset.id;
+    swipe.startX = e.clientX;
+    swipe.rowInner = rowInner;
+    rowInner.style.transition = 'none';
+  });
+  wbListEl.addEventListener('pointermove', function(e){
+    if (!swipe.dragging) return;
+    var dx = e.clientX - swipe.startX;
+    if (dx > 0) dx = 0;
+    dx = Math.max(dx, -84);
+    swipe.pendingDx = dx;
+    if (swipe.raf) return;
+    swipe.raf = requestAnimationFrame(function(){
+      swipe.raf = null;
+      if (swipe.dragging) swipe.rowInner.style.transform = 'translateX(' + swipe.pendingDx + 'px)';
+    });
+  });
+  function endSwipe(e){
+    if (!swipe.dragging) return;
+    if (swipe.raf){ cancelAnimationFrame(swipe.raf); swipe.raf = null; }
+    swipe.rowInner.style.transition = 'transform .2s ease';
+    var dx = (e.clientX||swipe.startX) - swipe.startX;
+    if (dx < -40){
+      swipe.rowInner.style.transform = 'translateX(-84px)';
+      swipe.openId = swipe.id;
+    } else {
+      swipe.rowInner.style.transform = 'translateX(0)';
+      if (swipe.openId === swipe.id) swipe.openId = null;
+    }
+    swipe.dragging = false;
+  }
+  wbListEl.addEventListener('pointerup', endSwipe);
+  wbListEl.addEventListener('pointercancel', endSwipe);
+
+  // ---- row taps: select mode toggles selection, delete button removes one ----
+  wbListEl.addEventListener('click', function(e){
+    var delBtn = e.target.closest('.wq-delete-btn');
+    if (delBtn){
+      var delId = delBtn.getAttribute('data-del');
+      var newArr = wbCurrentArr.filter(function(r){ return r.id !== delId; });
+      saveWrongBook(newArr).then(function(ok){
+        if (!ok) return saveWrongBook(newArr); // one retry in case of a transient failure
+        return true;
+      }).then(function(ok){
+        if (!ok){
+          showToast('删除失败，请检查网络后重试。');
+          closeOpenRow();
+          return;
+        }
+        wbCurrentArr = newArr;
+        swipe.openId = null;
+        renderWbBadge(wbCurrentArr);
+        if (wbCurrentArr.length === 0){
+          document.getElementById('wb-body').style.display = 'none';
+          document.getElementById('wb-actionbar-browse').style.display = 'none';
+          document.getElementById('wb-empty').style.display = 'block';
+        } else {
+          renderWrongList(wbCurrentArr);
+        }
+      });
+      return;
+    }
+    if (!state.wbSelectMode) return;
+    var row = e.target.closest('.wq-row');
+    if (!row) return;
+    toggleSelect(row.dataset.id);
+  });
+
+  document.getElementById('btn-wb-delete-selected').addEventListener('click', function(){
+    var ids = Object.keys(state.wbSelected);
+    if (ids.length === 0) return;
+    showConfirm('确定要删除所选的 ' + ids.length + ' 道错题吗？', function(){
+      var newArr = wbCurrentArr.filter(function(r){ return state.wbSelected[r.id] === undefined; });
+      saveWrongBook(newArr).then(function(ok){
+        if (!ok) return saveWrongBook(newArr); // one retry in case of a transient failure
+        return true;
+      }).then(function(ok){
+        if (!ok){
+          showToast('删除失败，请检查网络后重试。');
+          return;
+        }
+        wbCurrentArr = newArr;
+        renderWbBadge(wbCurrentArr);
+        exitSelectMode();
+        if (wbCurrentArr.length === 0){
+          document.getElementById('wb-body').style.display = 'none';
+          document.getElementById('wb-empty').style.display = 'block';
+        } else {
+          renderWrongList(wbCurrentArr);
+        }
+      });
+    });
+  });
+
+  document.getElementById('btn-wb-clear').addEventListener('click', function(){
+    if (wbCurrentArr.length === 0) return;
+    showConfirm('确定要清空整本错题本吗？此操作无法撤销。', function(){
+      saveWrongBook([]).then(function(ok){
+        if (!ok) return saveWrongBook([]); // one retry in case of a transient failure
+        return true;
+      }).then(function(ok){
+        if (!ok){
+          showToast('删除失败，请检查网络后重试。');
+          return;
+        }
+        wbCurrentArr = [];
+        renderWbBadge([]);
+        document.getElementById('wb-body').style.display = 'none';
+        document.getElementById('wb-actionbar-browse').style.display = 'none';
+        document.getElementById('wb-empty').style.display = 'block';
+      });
+    });
+  });
+
+  document.getElementById('btn-wb-start-selected').addEventListener('click', function(){
+    var ids = Object.keys(state.wbSelected);
+    if (ids.length === 0) return;
+    var queue = wbCurrentArr.filter(function(r){ return state.wbSelected[r.id]; });
+    openDiffModal(queue);
+  });
+
+  // ==================== SMART SELECTION MODAL ====================
+  var modalSmart = document.getElementById('modal-smart');
+  var smartInput = document.getElementById('smart-input');
+
+  document.getElementById('btn-wb-smart').addEventListener('click', function(){
+    if (wbCurrentArr.length === 0) return;
+    document.getElementById('smart-input-hint').textContent = '错题本共有 ' + wbCurrentArr.length + ' 道题可选';
+    smartInput.value = '';
+    modalSmart.classList.add('open');
+  });
+  document.getElementById('btn-smart-cancel').addEventListener('click', function(){
+    modalSmart.classList.remove('open');
+  });
+  document.getElementById('btn-smart-next').addEventListener('click', function(){
+    var n = parseInt(smartInput.value, 10);
+    if (!n || n < 1) n = 1;
+    if (n > wbCurrentArr.length) n = wbCurrentArr.length;
+    // Prioritize the questions that have been missed most, then most recently.
+    var picked = wbCurrentArr.slice().sort(function(a,b){
+      if (b.wrongCount !== a.wrongCount) return b.wrongCount - a.wrongCount;
+      return b.lastWrongTs - a.lastWrongTs;
+    }).slice(0, n);
+    modalSmart.classList.remove('open');
+    openDiffModal(picked);
+  });
+
+  // ==================== WRONGBOOK DIFFICULTY MODAL ====================
+  var modalDiff2 = document.getElementById('modal-diff2');
+  var diff2Opts = document.querySelectorAll('.diff-opt-light');
+  var diff2Thumb = document.getElementById('diff-thumb-2');
+  var diff2Hint = document.getElementById('diff-hint-2');
+
+  function setWbDifficulty(d){
+    state.wbDifficulty = d;
+    diff2Opts.forEach(function(el){ el.classList.toggle('active', el.dataset.diff === d); });
+    diff2Thumb.style.transform = 'translateX(' + (diffPositions[d]*100) + '%)';
+    diff2Hint.textContent = '每题作答时间 ' + diffTimeLabel[d];
+  }
+  diff2Opts.forEach(function(el){
+    el.addEventListener('click', function(){ setWbDifficulty(el.dataset.diff); });
+  });
+  setWbDifficulty('low');
+
+  function openDiffModal(queue){
+    state.wbPendingQueue = queue;
+    document.getElementById('diff2-count-sub').textContent = '即将复习 ' + queue.length + ' 道错题';
+    modalDiff2.classList.add('open');
+  }
+  document.getElementById('btn-diff2-cancel').addEventListener('click', function(){
+    modalDiff2.classList.remove('open');
+  });
+  document.getElementById('btn-diff2-start').addEventListener('click', function(){
+    modalDiff2.classList.remove('open');
+    startWrongBookPractice(state.wbPendingQueue, state.wbDifficulty);
+  });
+
+  function shuffle(arr){
+    var a = arr.slice();
+    for (var i=a.length-1;i>0;i--){
+      var j = Math.floor(Math.random()*(i+1));
+      var t = a[i]; a[i]=a[j]; a[j]=t;
+    }
+    return a;
+  }
+
+  function startWrongBookPractice(queue, difficulty){
+    if (!queue || queue.length === 0) return;
+    state.mode = 'wrongbook';
+    state.wrongQueue = shuffle(queue);
+    state.sessionTotal = state.wrongQueue.length;
+    state.difficulty = difficulty;
+    startGame();
+  }
+
+})();
+</script>
+</body>
+</html>
