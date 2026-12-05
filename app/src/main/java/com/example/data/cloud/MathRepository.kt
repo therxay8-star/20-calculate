@@ -52,6 +52,118 @@ class MathRepository(
         settingsStore = SettingsStore(context.applicationContext)
     )
 
+    companion object {
+        const val LOCAL_GUEST_UID = "local_guest"
+        private const val GUEST_DEFAULT_STUDENT_ID = "stu_guest_default"
+        private const val CLOUD_DEFAULT_STUDENT_ID = "stu_default"
+    }
+
+    private fun isCloudUser(uid: String): Boolean {
+        val currentUid = auth.currentUser?.uid
+        return uid != LOCAL_GUEST_UID && !currentUid.isNullOrBlank() && currentUid == uid
+    }
+
+    /**
+     * Seamlessly migrates any local guest students, records, and wrong items into the newly
+     * signed-in user's local Room partition before cloud sync uploads them.
+     */
+    suspend fun migrateGuestDataToUser(targetUid: String) {
+        if (!isCloudUser(targetUid)) return
+
+        val guestStudents = dao.getStudentsOnce(LOCAL_GUEST_UID)
+        val guestRecords = dao.getAllRecordsOnce(LOCAL_GUEST_UID)
+        val guestWrongs = dao.getAllWrongItemsOnce(LOCAL_GUEST_UID)
+        if (guestStudents.isEmpty() && guestRecords.isEmpty() && guestWrongs.isEmpty()) return
+
+        val hasRealGuestData = guestRecords.isNotEmpty() ||
+            guestWrongs.isNotEmpty() ||
+            guestStudents.any {
+                it.id != GUEST_DEFAULT_STUDENT_ID ||
+                    it.name != "本地学员" ||
+                    it.grade != "默认档案" ||
+                    it.avatarIndex != 0L
+            }
+
+        if (!hasRealGuestData) {
+            guestStudents.forEach { dao.deleteStudent(LOCAL_GUEST_UID, it.id) }
+            return
+        }
+
+        val nowMs = System.currentTimeMillis()
+
+        // 1. Migrate students (mapping default guest placeholder to stu_default)
+        for (stu in guestStudents) {
+            if (stu.id == GUEST_DEFAULT_STUDENT_ID) {
+                val existingDefault = dao.getStudentById(targetUid, CLOUD_DEFAULT_STUDENT_ID)
+                val migrated = if (existingDefault != null) {
+                    val keepGuestName = stu.name.isNotBlank() && stu.name != "本地学员" && stu.name != "默认学员"
+                    existingDefault.copy(
+                        name = if (keepGuestName) stu.name else existingDefault.name,
+                        grade = if (stu.grade.isNotBlank() && stu.grade != "默认档案") stu.grade else existingDefault.grade,
+                        totalGames = (existingDefault.totalGames + stu.totalGames).coerceAtMost(100000L),
+                        bestScore = maxOf(existingDefault.bestScore, stu.bestScore),
+                        updatedAtMs = nowMs
+                    )
+                } else {
+                    stu.copy(
+                        id = CLOUD_DEFAULT_STUDENT_ID,
+                        ownerUid = targetUid,
+                        updatedAtMs = nowMs
+                    )
+                }
+                dao.upsertStudent(migrated)
+                dao.deleteStudent(LOCAL_GUEST_UID, GUEST_DEFAULT_STUDENT_ID)
+            } else {
+                dao.upsertStudent(stu.copy(ownerUid = targetUid, updatedAtMs = nowMs))
+            }
+        }
+
+        // 2. Migrate records
+        if (guestRecords.isNotEmpty()) {
+            val migratedRecords = guestRecords.map { rec ->
+                val mappedStudentId = if (rec.studentId == GUEST_DEFAULT_STUDENT_ID) {
+                    CLOUD_DEFAULT_STUDENT_ID
+                } else {
+                    rec.studentId
+                }
+                rec.copy(ownerUid = targetUid, studentId = mappedStudentId)
+            }
+            dao.upsertRecords(migratedRecords)
+        }
+
+        // 3. Migrate wrong items
+        for (w in guestWrongs) {
+            val mappedStudentId = if (w.studentId == GUEST_DEFAULT_STUDENT_ID) {
+                CLOUD_DEFAULT_STUDENT_ID
+            } else {
+                w.studentId
+            }
+            val mappedId = if (w.studentId == GUEST_DEFAULT_STUDENT_ID) {
+                "${mappedStudentId}__${w.problemKey}"
+            } else {
+                w.id
+            }
+            val existing = dao.getWrongItemById(targetUid, mappedId)
+            val migrated = if (existing != null) {
+                existing.copy(
+                    wrongCount = (existing.wrongCount + w.wrongCount).coerceAtMost(9999L),
+                    correctStreak = if (existing.lastWrongTs >= w.lastWrongTs) existing.correctStreak else w.correctStreak,
+                    lastWrongTs = maxOf(existing.lastWrongTs, w.lastWrongTs)
+                )
+            } else {
+                w.copy(
+                    id = mappedId,
+                    ownerUid = targetUid,
+                    studentId = mappedStudentId
+                )
+            }
+            dao.upsertWrongItem(migrated)
+            if (mappedId != w.id) {
+                dao.deleteWrongItem(LOCAL_GUEST_UID, w.id)
+            }
+        }
+    }
+
     private fun requireUserId(expectedUid: String): String {
         val uid = auth.currentUser?.uid
             ?: throw IllegalStateException("请先使用 Google 账号登录")
@@ -180,7 +292,7 @@ class MathRepository(
             return existing.first().toDomain()
         }
         val cleanName = defaultDisplayName?.trim()?.take(24).takeIf { !it.isNullOrBlank() } ?: "默认学员"
-        val studentId = "stu_default"
+        val studentId = if (uid == LOCAL_GUEST_UID) GUEST_DEFAULT_STUDENT_ID else CLOUD_DEFAULT_STUDENT_ID
         val entity = StudentEntity(
             id = studentId,
             ownerUid = uid,
@@ -268,6 +380,8 @@ class MathRepository(
         if (remaining.isNotEmpty()) {
             settingsStore.setActiveStudent(uid, remaining.first().id)
         }
+
+        if (!isCloudUser(uid)) return Result.success(Unit)
 
         return try {
             val checkedUid = requireUserId(uid)
@@ -391,6 +505,7 @@ class MathRepository(
     suspend fun deleteWrongItems(uid: String, itemIds: List<String>): Result<Unit> {
         if (itemIds.isEmpty()) return Result.success(Unit)
         dao.deleteWrongItemsByIds(uid, itemIds)
+        if (!isCloudUser(uid)) return Result.success(Unit)
         return try {
             val checkedUid = requireUserId(uid)
             itemIds.forEach { id ->
@@ -408,6 +523,7 @@ class MathRepository(
     suspend fun clearWrongBookForStudent(uid: String, studentId: String): Result<Unit> {
         val items = dao.getAllWrongItemsOnce(uid).filter { it.studentId == studentId }
         dao.clearWrongItemsForStudent(uid, studentId)
+        if (!isCloudUser(uid)) return Result.success(Unit)
         return try {
             val checkedUid = requireUserId(uid)
             items.forEach { item ->
@@ -431,6 +547,7 @@ class MathRepository(
             dao.upsertStudent(resetStudent)
             upsertStudentToCloud(uid, resetStudent)
         }
+        if (!isCloudUser(uid)) return Result.success(Unit)
         return try {
             val checkedUid = requireUserId(uid)
             items.forEach { rec ->
@@ -452,6 +569,9 @@ class MathRepository(
      * Guarantees zero duplicates and preserves highest progress across devices.
      */
     suspend fun syncWithCloud(uid: String): Result<String> {
+        if (!isCloudUser(uid)) {
+            return Result.failure(IllegalStateException("请先登录 Google 账号以开启云端同步"))
+        }
         var activePath = "users/$uid"
         return try {
             val checkedUid = requireUserId(uid)
@@ -830,8 +950,10 @@ class MathRepository(
             settingsStore.setActiveStudent(uid, mergedStudents.first().id)
         }
 
-        // Push merged data to cloud automatically
-        syncWithCloud(uid)
+        // Push merged data to cloud automatically when signed in
+        if (isCloudUser(uid)) {
+            syncWithCloud(uid)
+        }
 
         return Result.success(parsed.summary())
     }
@@ -839,6 +961,7 @@ class MathRepository(
     // ==================== PRIVATE FIRESTORE WRITE HELPERS (1:1 RULE PARITY) ====================
 
     private suspend fun upsertStudentToCloud(uid: String, entity: StudentEntity): Result<Unit> {
+        if (!isCloudUser(uid)) return Result.success(Unit)
         val path = "users/$uid/students/${entity.id}"
         return try {
             val checkedUid = requireUserId(uid)
@@ -869,6 +992,7 @@ class MathRepository(
     }
 
     private suspend fun updateStudentInCloud(uid: String, entity: StudentEntity): Result<Unit> {
+        if (!isCloudUser(uid)) return Result.success(Unit)
         val path = "users/$uid/students/${entity.id}"
         return try {
             val checkedUid = requireUserId(uid)
@@ -892,6 +1016,7 @@ class MathRepository(
     }
 
     private suspend fun createRecordInCloud(uid: String, entity: RecordEntity): Result<Unit> {
+        if (!isCloudUser(uid)) return Result.success(Unit)
         val path = "users/$uid/records/${entity.id}"
         return try {
             val checkedUid = requireUserId(uid)
@@ -924,6 +1049,7 @@ class MathRepository(
     }
 
     private suspend fun upsertWrongItemToCloud(uid: String, entity: WrongItemEntity): Result<Unit> {
+        if (!isCloudUser(uid)) return Result.success(Unit)
         val path = "users/$uid/wrongItems/${entity.id}"
         return try {
             val checkedUid = requireUserId(uid)
@@ -958,6 +1084,7 @@ class MathRepository(
     }
 
     private suspend fun updateWrongItemInCloud(uid: String, entity: WrongItemEntity): Result<Unit> {
+        if (!isCloudUser(uid)) return Result.success(Unit)
         val path = "users/$uid/wrongItems/${entity.id}"
         return try {
             val checkedUid = requireUserId(uid)
@@ -979,6 +1106,7 @@ class MathRepository(
     }
 
     private suspend fun deleteWrongItemFromCloud(uid: String, itemId: String): Result<Unit> {
+        if (!isCloudUser(uid)) return Result.success(Unit)
         val path = "users/$uid/wrongItems/$itemId"
         return try {
             val checkedUid = requireUserId(uid)

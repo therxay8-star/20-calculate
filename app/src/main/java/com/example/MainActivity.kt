@@ -37,8 +37,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -103,33 +106,55 @@ private val MAIN_TABS = listOf(
 private fun MathSprintAppRoot() {
     val auth = Firebase.auth
     val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
-    val user = currentUser
+    var guestModeEntered by rememberSaveable { mutableStateOf(false) }
 
-    if (user == null) {
-        AuthScreen(onAuthSuccess = { /* authStateFlow updates automatically */ })
-    } else {
-        key(user.uid) {
-            AuthenticatedAppShell(
-                currentUserId = user.uid,
-                userDisplayName = user.displayName,
-                userEmail = user.email
+    val user = currentUser
+    when {
+        user != null -> {
+            key(user.uid) {
+                MainAppShell(
+                    currentUserId = user.uid,
+                    isSignedIn = true,
+                    userDisplayName = user.displayName,
+                    userEmail = user.email,
+                    onSignedOut = { guestModeEntered = false }
+                )
+            }
+        }
+        guestModeEntered -> {
+            key(MathRepository.LOCAL_GUEST_UID) {
+                MainAppShell(
+                    currentUserId = MathRepository.LOCAL_GUEST_UID,
+                    isSignedIn = false,
+                    userDisplayName = "本地学员",
+                    userEmail = null,
+                    onSignedOut = { guestModeEntered = false }
+                )
+            }
+        }
+        else -> {
+            AuthScreen(
+                onAuthSuccess = { /* authStateFlow updates automatically */ },
+                onSkipSignIn = { guestModeEntered = true }
             )
         }
     }
 }
 
 @Composable
-private fun AuthenticatedAppShell(
+private fun MainAppShell(
     currentUserId: String,
+    isSignedIn: Boolean,
     userDisplayName: String?,
-    userEmail: String?
+    userEmail: String?,
+    onSignedOut: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
     val viewModel: MathSprintViewModel = viewModel(
-        key = currentUserId,
+        key = "${currentUserId}_$isSignedIn",
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY]) {
@@ -139,6 +164,7 @@ private fun AuthenticatedAppShell(
                 MathSprintViewModel(
                     repository = repo,
                     currentUserId = currentUserId,
+                    isSignedIn = isSignedIn,
                     userDisplayName = userDisplayName,
                     userEmail = userEmail
                 )
@@ -241,6 +267,7 @@ private fun AuthenticatedAppShell(
                 Box(modifier = Modifier.weight(1f)) {
                     when (currentScreen) {
                         AppScreen.HOME -> HomeScreen(
+                            isSignedIn = isSignedIn,
                             students = students,
                             activeStudent = activeStudent,
                             records = activeRecords,
@@ -296,6 +323,7 @@ private fun AuthenticatedAppShell(
                         )
 
                         AppScreen.SYNC -> SyncAndRosterScreen(
+                            isSignedIn = isSignedIn,
                             userEmail = viewModel.userEmail,
                             lastSyncMs = settings.lastSyncMs,
                             syncState = syncState,
@@ -304,7 +332,11 @@ private fun AuthenticatedAppShell(
                             transferState = transferState,
                             onSyncNow = { viewModel.triggerCloudSync(silent = false) },
                             onSignOut = {
-                                performSignOut(credentialManager = credentialManager, scope = scope)
+                                performSignOut(
+                                    credentialManager = credentialManager,
+                                    scope = scope,
+                                    onSignOutComplete = onSignedOut
+                                )
                             },
                             onSelectStudent = viewModel::selectStudent,
                             onAddStudent = viewModel::addStudent,

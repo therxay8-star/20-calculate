@@ -77,6 +77,7 @@ import com.example.ui.theme.StudentAvatarColors
 
 @Composable
 fun HomeScreen(
+    isSignedIn: Boolean,
     students: List<StudentProfile>,
     activeStudent: StudentProfile?,
     records: List<ChallengeRecord>,
@@ -278,7 +279,11 @@ fun HomeScreen(
                                 )
                             }
                             Text(
-                                text = if (syncState is SyncState.Syncing) "同步中" else "同步",
+                                text = when {
+                                    !isSignedIn -> "登录同步"
+                                    syncState is SyncState.Syncing -> "同步中"
+                                    else -> "同步"
+                                },
                                 style = MaterialTheme.typography.labelLarge,
                                 color = ChalkWhite
                             )

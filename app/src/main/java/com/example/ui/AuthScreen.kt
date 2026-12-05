@@ -2,6 +2,7 @@ package com.example.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,7 +68,8 @@ import com.example.ui.theme.FredokaFontFamily
 
 @Composable
 fun AuthScreen(
-    onAuthSuccess: () -> Unit
+    onAuthSuccess: () -> Unit,
+    onSkipSignIn: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -280,6 +282,28 @@ fun AuthScreen(
                     Text(
                         text = stringResource(R.string.auth_sign_in_google),
                         style = MaterialTheme.typography.titleMedium
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Surface(
+                color = ChalkWhite.copy(alpha = 0.08f),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .border(1.2.dp, ChalkWhite.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable(enabled = !isLoading) { onSkipSignIn() }
+                    .testTag("skip_sign_in_button")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "暂不登录，直接开始使用",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = ChalkWhite
                     )
                 }
             }

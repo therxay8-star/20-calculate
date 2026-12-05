@@ -6,8 +6,13 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [StudentEntity::class, RecordEntity::class, WrongItemEntity::class],
-    version = 1,
+    entities = [
+        LocalAccountEntity::class,
+        StudentEntity::class,
+        RecordEntity::class,
+        WrongItemEntity::class
+    ],
+    version = 2,
     exportSchema = false
 )
 abstract class MathDatabase : RoomDatabase() {

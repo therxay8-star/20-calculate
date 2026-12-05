@@ -98,6 +98,7 @@ data class TransferUiState(
 class MathSprintViewModel(
     private val repository: MathRepository,
     private val currentUserId: String,
+    val isSignedIn: Boolean,
     private val userDisplayName: String?,
     val userEmail: String?
 ) : ViewModel() {
@@ -158,10 +159,17 @@ class MathSprintViewModel(
             settings.collect { soundEngine.enabled = it.soundEnabled }
         }
         viewModelScope.launch {
+            if (isSignedIn) {
+                repository.migrateGuestDataToUser(currentUserId)
+            }
             repository.ensureDefaultStudent(currentUserId, userDisplayName)
-            triggerCloudSync(silent = true)
+            if (isSignedIn) {
+                triggerCloudSync(silent = true)
+            }
         }
-        startCloudObservers()
+        if (isSignedIn) {
+            startCloudObservers()
+        }
     }
 
     private fun startCloudObservers() {
@@ -284,6 +292,13 @@ class MathSprintViewModel(
     // ==================== CLOUD SYNC & LOCAL DATA TRANSFER ====================
 
     fun triggerCloudSync(silent: Boolean = false) {
+        if (!isSignedIn) {
+            if (!silent) {
+                showToast("当前为本地离线模式，登录 Google 账号即可开启云端同步")
+                _currentScreen.value = AppScreen.SYNC
+            }
+            return
+        }
         if (_syncState.value is SyncState.Syncing) return
         viewModelScope.launch {
             _syncState.value = SyncState.Syncing

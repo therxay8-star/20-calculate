@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.ContentPasteGo
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -49,11 +50,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -61,7 +64,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.credentials.CredentialManager
 import com.example.R
+import com.example.data.cloud.onGoogleSignInClicked
 import com.example.model.StudentProfile
 import com.example.model.SyncState
 import com.example.ui.theme.ChalkGold
@@ -89,6 +94,7 @@ import java.util.Locale
 
 @Composable
 fun SyncAndRosterScreen(
+    isSignedIn: Boolean,
     userEmail: String?,
     lastSyncMs: Long,
     syncState: SyncState,
@@ -106,10 +112,16 @@ fun SyncAndRosterScreen(
     onImportTransfer: () -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+
     var showAddDialog by remember { mutableStateOf(false) }
     var editingStudent by remember { mutableStateOf<StudentProfile?>(null) }
     var deletingStudent by remember { mutableStateOf<StudentProfile?>(null) }
     var showSignOutConfirm by remember { mutableStateOf(false) }
+    var isSigningIn by remember { mutableStateOf(false) }
+    var signInError by remember { mutableStateOf<String?>(null) }
 
     val timeFormatter = remember { SimpleDateFormat("MM-dd HH:mm", Locale.US) }
 
@@ -141,7 +153,7 @@ fun SyncAndRosterScreen(
                 )
             }
 
-            // 1. Cloud Account & One-Tap Sync Card
+            // 1. Cloud Account & One-Tap Sync Card (or Guest Sign-In Prompt)
             item {
                 Surface(
                     color = ChalkboardGreen,
@@ -149,15 +161,10 @@ fun SyncAndRosterScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
+                        if (!isSignedIn) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.weight(1f)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -167,7 +174,7 @@ fun SyncAndRosterScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.CloudDone,
+                                        imageVector = Icons.Rounded.CloudSync,
                                         contentDescription = null,
                                         tint = ChalkGold,
                                         modifier = Modifier.size(22.dp)
@@ -175,80 +182,180 @@ fun SyncAndRosterScreen(
                                 }
                                 Column {
                                     Text(
-                                        text = "已登录云端账号",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = ChalkMuted
+                                        text = "当前为离线本地模式",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = ChalkWhite
                                     )
                                     Text(
-                                        text = userEmail ?: "Google 云端账号",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = ChalkWhite,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        text = "未登录也可正常练习、管理本机学员与导入导出数据",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ChalkMuted
                                     )
                                 }
                             }
 
-                            IconButton(
-                                onClick = { showSignOutConfirm = true },
-                                modifier = Modifier.testTag("sign_out_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.Logout,
-                                    contentDescription = stringResource(R.string.action_sign_out),
-                                    tint = ChalkMuted
-                                )
-                            }
-                        }
+                            Spacer(modifier = Modifier.height(10.dp))
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = "登录后，本机已有的学员名单、历史成绩与错题本将自动合并并同步到云端，在另一台设备登录同一 Google 账号即可直接关联。",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = ChalkMuted
+                            )
 
-                        val syncHint = when (syncState) {
-                            is SyncState.Syncing -> "正在与云端固定学员名单双向合并…"
-                            is SyncState.Success -> syncState.message
-                            is SyncState.Error -> "上次同步遇到问题：${syncState.message}"
-                            SyncState.Idle -> {
-                                if (lastSyncMs > 0L) "上次同步：${timeFormatter.format(Date(lastSyncMs))}"
-                                else "在另一台设备登录同一 Google 账号即可自动关联全部学员记录"
-                            }
-                        }
-                        Text(
-                            text = syncHint,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (syncState is SyncState.Error) ChalkGold else ChalkMuted
-                        )
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        Button(
-                            onClick = onSyncNow,
-                            enabled = syncState !is SyncState.Syncing,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = ChalkGold,
-                                contentColor = ChalkboardDeep
-                            ),
-                            shape = RoundedCornerShape(15.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                                .testTag("sync_now_button")
-                        ) {
-                            if (syncState is SyncState.Syncing) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    color = ChalkboardDeep,
-                                    strokeWidth = 2.5.dp
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("正在同步云端名单…", fontWeight = FontWeight.Bold)
-                            } else {
-                                Icon(Icons.Rounded.CloudSync, contentDescription = null, modifier = Modifier.size(20.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
+                            if (signInError != null) {
+                                Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = stringResource(R.string.action_sync_now),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp
+                                    text = signInError!!,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = ChalkGold
                                 )
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            Button(
+                                onClick = {
+                                    signInError = null
+                                    isSigningIn = true
+                                    onGoogleSignInClicked(
+                                        context = context,
+                                        credentialManager = credentialManager,
+                                        onAuthSuccess = { isSigningIn = false },
+                                        onAuthError = { msg ->
+                                            isSigningIn = false
+                                            signInError = msg
+                                        },
+                                        scope = scope,
+                                        onAuthCancelled = { isSigningIn = false }
+                                    )
+                                },
+                                enabled = !isSigningIn,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ChalkGold,
+                                    contentColor = ChalkboardDeep
+                                ),
+                                shape = RoundedCornerShape(15.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .testTag("sync_screen_google_sign_in_button")
+                            ) {
+                                if (isSigningIn) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        color = ChalkboardDeep,
+                                        strokeWidth = 2.5.dp
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("正在登录…", fontWeight = FontWeight.Bold)
+                                } else {
+                                    Icon(Icons.Rounded.Login, contentDescription = null, modifier = Modifier.size(20.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("登录 Google 账号并同步", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(42.dp)
+                                            .clip(CircleShape)
+                                            .background(ChalkGold.copy(alpha = 0.2f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CloudDone,
+                                            contentDescription = null,
+                                            tint = ChalkGold,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                    Column {
+                                        Text(
+                                            text = "已登录云端账号",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = ChalkMuted
+                                        )
+                                        Text(
+                                            text = userEmail ?: "Google 云端账号",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = ChalkWhite,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+
+                                IconButton(
+                                    onClick = { showSignOutConfirm = true },
+                                    modifier = Modifier.testTag("sign_out_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.Logout,
+                                        contentDescription = stringResource(R.string.action_sign_out),
+                                        tint = ChalkMuted
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            val syncHint = when (syncState) {
+                                is SyncState.Syncing -> "正在与云端固定学员名单双向合并…"
+                                is SyncState.Success -> syncState.message
+                                is SyncState.Error -> "上次同步遇到问题：${syncState.message}"
+                                SyncState.Idle -> {
+                                    if (lastSyncMs > 0L) "上次同步：${timeFormatter.format(Date(lastSyncMs))}"
+                                    else "在另一台设备登录同一 Google 账号即可自动关联全部学员记录"
+                                }
+                            }
+                            Text(
+                                text = syncHint,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (syncState is SyncState.Error) ChalkGold else ChalkMuted
+                            )
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            Button(
+                                onClick = onSyncNow,
+                                enabled = syncState !is SyncState.Syncing,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ChalkGold,
+                                    contentColor = ChalkboardDeep
+                                ),
+                                shape = RoundedCornerShape(15.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .testTag("sync_now_button")
+                            ) {
+                                if (syncState is SyncState.Syncing) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        color = ChalkboardDeep,
+                                        strokeWidth = 2.5.dp
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("正在同步云端名单…", fontWeight = FontWeight.Bold)
+                                } else {
+                                    Icon(Icons.Rounded.CloudSync, contentDescription = null, modifier = Modifier.size(20.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = stringResource(R.string.action_sync_now),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp
+                                    )
+                                }
                             }
                         }
                     }
