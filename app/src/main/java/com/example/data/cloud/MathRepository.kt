@@ -27,6 +27,9 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
@@ -576,32 +579,40 @@ class MathRepository(
         return try {
             val checkedUid = requireUserId(uid)
 
-            // 1. Fetch remote snapshots
-            activePath = "users/$checkedUid/students"
-            val remoteStudentsSnap = studentsCol(checkedUid).get().await()
-            val remoteStudents = remoteStudentsSnap.toObjects(
-                StudentProfile::class.java,
-                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-            ).associateBy { it.id }
-
-            activePath = "users/$checkedUid/records"
-            val remoteRecordsSnap = recordsCol(checkedUid).get().await()
-            val remoteRecords = remoteRecordsSnap.toObjects(
-                ChallengeRecord::class.java,
-                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-            ).associateBy { it.id }
-
-            activePath = "users/$checkedUid/wrongItems"
-            val remoteWrongsSnap = wrongItemsCol(checkedUid).get().await()
-            val remoteWrongs = remoteWrongsSnap.toObjects(
-                WrongQuestion::class.java,
-                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-            ).associateBy { it.id }
+            // 1. Fetch all 3 remote collections concurrently for fast multi-device sync
+            activePath = "users/$checkedUid"
+            val (remoteStudents, remoteRecords, remoteWrongs) = coroutineScope {
+                val studentsDeferred = async {
+                    studentsCol(checkedUid).get().await().toObjects(
+                        StudentProfile::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    ).associateBy { it.id }
+                }
+                val recordsDeferred = async {
+                    recordsCol(checkedUid).get().await().toObjects(
+                        ChallengeRecord::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    ).associateBy { it.id }
+                }
+                val wrongsDeferred = async {
+                    wrongItemsCol(checkedUid).get().await().toObjects(
+                        WrongQuestion::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    ).associateBy { it.id }
+                }
+                Triple(
+                    studentsDeferred.await(),
+                    recordsDeferred.await(),
+                    wrongsDeferred.await()
+                )
+            }
 
             // 2. Fetch local Room data
             val localStudents = dao.getStudentsOnce(checkedUid).associateBy { it.id }
             val localRecords = dao.getAllRecordsOnce(checkedUid).associateBy { it.id }
             val localWrongs = dao.getAllWrongItemsOnce(checkedUid).associateBy { it.id }
+
+            val cloudUploadTasks = mutableListOf<suspend () -> Unit>()
 
             // 3. Merge Students
             val allStudentIds = (localStudents.keys + remoteStudents.keys)
@@ -612,7 +623,7 @@ class MathRepository(
                 when {
                     local != null && remote == null -> {
                         mergedStudents.add(local)
-                        upsertStudentToCloud(checkedUid, local)
+                        cloudUploadTasks.add { upsertStudentToCloud(checkedUid, local) }
                     }
                     local == null && remote != null -> {
                         val entity = StudentEntity(
@@ -647,7 +658,7 @@ class MathRepository(
                             merged.totalGames != remote.totalGames ||
                             merged.bestScore != remote.bestScore
                         ) {
-                            updateStudentInCloud(checkedUid, merged)
+                            cloudUploadTasks.add { updateStudentInCloud(checkedUid, merged) }
                         }
                     }
                 }
@@ -660,7 +671,7 @@ class MathRepository(
             val recordsToCache = mutableListOf<RecordEntity>()
             for ((rId, local) in localRecords) {
                 if (!remoteRecords.containsKey(rId)) {
-                    createRecordInCloud(checkedUid, local)
+                    cloudUploadTasks.add { createRecordInCloud(checkedUid, local) }
                 }
             }
             for ((rId, remote) in remoteRecords) {
@@ -697,7 +708,7 @@ class MathRepository(
                 val remote = remoteWrongs[wId]
                 when {
                     local != null && remote == null -> {
-                        upsertWrongItemToCloud(checkedUid, local)
+                        cloudUploadTasks.add { upsertWrongItemToCloud(checkedUid, local) }
                     }
                     local == null && remote != null -> {
                         wrongsToCache.add(
@@ -727,13 +738,22 @@ class MathRepository(
                             merged.correctStreak != remote.correctStreak ||
                             merged.lastWrongTs != remote.lastWrongTs
                         ) {
-                            updateWrongItemInCloud(checkedUid, merged)
+                            cloudUploadTasks.add { updateWrongItemInCloud(checkedUid, merged) }
                         }
                     }
                 }
             }
             if (wrongsToCache.isNotEmpty()) {
                 dao.upsertWrongItems(wrongsToCache)
+            }
+
+            // 6. Execute pending cloud uploads concurrently in bounded batches of 8
+            if (cloudUploadTasks.isNotEmpty()) {
+                coroutineScope {
+                    cloudUploadTasks.chunked(8).forEach { batch ->
+                        batch.map { task -> async { task() } }.awaitAll()
+                    }
+                }
             }
 
             val finalStudents = dao.getStudentsOnce(checkedUid)

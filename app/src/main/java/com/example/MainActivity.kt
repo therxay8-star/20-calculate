@@ -13,14 +13,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CloudSync
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CloudSync
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -74,6 +74,7 @@ import com.example.viewmodel.AppScreen
 import com.example.viewmodel.MathSprintViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -98,7 +99,7 @@ private data class NavTab(
 private val MAIN_TABS = listOf(
     NavTab(AppScreen.HOME, R.string.nav_home, Icons.Rounded.Bolt, Icons.Outlined.Bolt, "nav_home"),
     NavTab(AppScreen.STATS, R.string.nav_stats, Icons.Rounded.BarChart, Icons.Outlined.BarChart, "nav_stats"),
-    NavTab(AppScreen.WRONGBOOK, R.string.nav_wrongbook, Icons.Rounded.MenuBook, Icons.Outlined.MenuBook, "nav_wrongbook"),
+    NavTab(AppScreen.WRONGBOOK, R.string.nav_wrongbook, Icons.AutoMirrored.Rounded.MenuBook, Icons.AutoMirrored.Outlined.MenuBook, "nav_wrongbook"),
     NavTab(AppScreen.SYNC, R.string.nav_sync, Icons.Rounded.CloudSync, Icons.Outlined.CloudSync, "nav_sync")
 )
 
@@ -280,6 +281,7 @@ private fun MainAppShell(
                             onStartChallenge = viewModel::startNormalChallenge,
                             onQuickSync = { viewModel.triggerCloudSync(silent = false) },
                             onOpenSyncCenter = { viewModel.navigateTo(AppScreen.SYNC) },
+                            onOpenWrongBook = { viewModel.navigateTo(AppScreen.WRONGBOOK) },
                             onToggleSound = viewModel::toggleSound,
                             onToggleAutoSubmit = viewModel::toggleAutoSubmit,
                             onToggleStrictCarryBorrow = viewModel::toggleStrictCarryBorrow,
@@ -292,12 +294,14 @@ private fun MainAppShell(
                             onDelete = viewModel::onKeypadDelete,
                             onSubmit = viewModel::submitCurrentAnswer,
                             onTogglePause = viewModel::togglePause,
+                            onAutoPause = viewModel::pauseIfRunning,
                             onAbandon = viewModel::abandonGame
                         )
 
                         AppScreen.RESULT -> ResultScreen(
                             gameState = gameState,
                             onRetry = viewModel::restartCurrentSession,
+                            onPracticeMistakes = viewModel::practiceSessionMistakes,
                             onViewStatsOrWrongBook = {
                                 if (gameState.mode == GameMode.WRONGBOOK) {
                                     viewModel.navigateTo(AppScreen.WRONGBOOK)
@@ -309,9 +313,13 @@ private fun MainAppShell(
                         )
 
                         AppScreen.STATS -> StatsScreen(
+                            isSignedIn = isSignedIn,
                             activeStudent = activeStudent,
                             records = activeRecords,
-                            onClearRecords = viewModel::clearActiveStudentRecords
+                            onClearRecords = viewModel::clearActiveStudentRecords,
+                            onReportCopied = { msg ->
+                                scope.launch { snackbarHostState.showSnackbar(msg) }
+                            }
                         )
 
                         AppScreen.WRONGBOOK -> WrongBookScreen(

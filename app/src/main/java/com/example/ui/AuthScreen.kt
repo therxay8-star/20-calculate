@@ -21,11 +21,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Login
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Login
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -198,7 +198,7 @@ fun AuthScreen(
                     subtitle = "多台设备登录同一 Google 账号，一键同步所有学员与成绩"
                 )
                 AuthFeatureRow(
-                    icon = Icons.Rounded.MenuBook,
+                    icon = Icons.AutoMirrored.Rounded.MenuBook,
                     title = "错题本智能选题与掌握进度",
                     subtitle = "答错自动收录，复习答对 3 次自动毕业巩固"
                 )
@@ -274,7 +274,7 @@ fun AuthScreen(
                     )
                 } else {
                     Icon(
-                        imageVector = Icons.Rounded.Login,
+                        imageVector = Icons.AutoMirrored.Rounded.Login,
                         contentDescription = null,
                         modifier = Modifier.size(22.dp)
                     )

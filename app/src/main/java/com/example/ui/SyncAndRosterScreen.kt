@@ -20,7 +20,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import android.content.Intent
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -31,8 +33,8 @@ import androidx.compose.material.icons.rounded.ContentPasteGo
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -65,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
+import com.example.BuildConfig
 import com.example.R
 import com.example.data.cloud.onGoogleSignInClicked
 import com.example.model.StudentProfile
@@ -249,7 +252,7 @@ fun SyncAndRosterScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text("正在登录…", fontWeight = FontWeight.Bold)
                                 } else {
-                                    Icon(Icons.Rounded.Login, contentDescription = null, modifier = Modifier.size(20.dp))
+                                    Icon(Icons.AutoMirrored.Rounded.Login, contentDescription = null, modifier = Modifier.size(20.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text("登录 Google 账号并同步", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                 }
@@ -650,8 +653,29 @@ fun SyncAndRosterScreen(
                             Spacer(modifier = Modifier.height(6.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
+                                TextButton(
+                                    onClick = {
+                                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_SUBJECT, "口算速算20 数据同步码")
+                                            putExtra(Intent.EXTRA_TEXT, transferState.textContent)
+                                        }
+                                        context.startActivity(Intent.createChooser(shareIntent, "发送数据码到另一台设备"))
+                                    },
+                                    modifier = Modifier.testTag("share_transfer_code_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Share,
+                                        contentDescription = "分享数据码",
+                                        tint = ChalkboardGreen,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("分享给其他设备", style = MaterialTheme.typography.labelMedium, color = ChalkboardGreen)
+                                }
                                 TextButton(onClick = { onTransferTextChange("") }) {
                                     Text("清空文本框", style = MaterialTheme.typography.labelMedium, color = InkSecondary)
                                 }
@@ -661,7 +685,21 @@ fun SyncAndRosterScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(22.dp)) }
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "口算速算20 · v${BuildConfig.VERSION_NAME}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = InkSecondary.copy(alpha = 0.7f)
+                    )
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+            }
         }
     }
 

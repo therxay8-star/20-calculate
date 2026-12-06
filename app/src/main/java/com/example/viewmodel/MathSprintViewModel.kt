@@ -66,7 +66,8 @@ data class GameUiState(
     val feedback: AnswerFeedback = AnswerFeedback.NONE,
     val graduatedLastItem: Boolean = false,
     val questionResults: List<QuestionResult> = emptyList(),
-    val graduatedCount: Int = 0
+    val graduatedCount: Int = 0,
+    val isNewBestScore: Boolean = false
 ) {
     val currentProblem: MathProblem?
         get() = queue.getOrNull(currentIndex)
@@ -268,8 +269,10 @@ class MathSprintViewModel(
     fun addStudent(name: String, grade: String, avatarIndex: Long) {
         viewModelScope.launch {
             val res = repository.addStudent(currentUserId, name, grade, avatarIndex)
-            res.onSuccess { showToast("已添加学员「${it.name}」并关联至云端名单") }
-                .onFailure { showToast(it.localizedMessage ?: "添加学员失败") }
+            res.onSuccess {
+                val msg = if (isSignedIn) "已添加学员「${it.name}」并关联至云端名单" else "已添加本地学员「${it.name}」"
+                showToast(msg)
+            }.onFailure { showToast(it.localizedMessage ?: "添加学员失败") }
         }
     }
 
@@ -391,6 +394,23 @@ class MathSprintViewModel(
                 startWrongBookPractice(remainingProblems, prev.difficulty)
             }
         }
+    }
+
+    /**
+     * Immediately drills only the missed/timed-out questions from the session just finished.
+     */
+    fun practiceSessionMistakes() {
+        val prev = _gameState.value
+        val missed = prev.questionResults
+            .filter { !it.isCorrect }
+            .map { it.problem }
+            .distinctBy { it.problemKey }
+        if (missed.isEmpty()) {
+            showToast("本场全对，没有错题需要重练！")
+            return
+        }
+        soundEngine.playKeyTap()
+        beginSession(GameMode.WRONGBOOK, prev.difficulty, missed.shuffled())
     }
 
     private fun beginSession(mode: GameMode, difficulty: Difficulty, deck: List<MathProblem>) {
@@ -530,6 +550,14 @@ class MathSprintViewModel(
         }
     }
 
+    fun pauseIfRunning() {
+        val state = _gameState.value
+        if (_currentScreen.value == AppScreen.GAME && !state.isPaused && !state.isLocked) {
+            cancelTimers()
+            _gameState.update { it.copy(isPaused = true) }
+        }
+    }
+
     fun abandonGame() {
         cancelTimers()
         _currentScreen.value = AppScreen.HOME
@@ -587,6 +615,12 @@ class MathSprintViewModel(
         soundEngine.playFinish()
         val state = _gameState.value
         val studentId = activeStudent.value?.id ?: "stu_default"
+        val prevBest = activeRecords.value.maxOfOrNull { it.score } ?: -1L
+        val beatRecord = state.mode == GameMode.NORMAL && state.finalScore > 0 && state.finalScore.toLong() > prevBest
+
+        if (beatRecord) {
+            _gameState.update { it.copy(isNewBestScore = true) }
+        }
 
         if (state.mode == GameMode.NORMAL) {
             viewModelScope.launch {
@@ -642,6 +676,7 @@ class MathSprintViewModel(
     override fun onCleared() {
         super.onCleared()
         cancelTimers()
+        soundEngine.release()
     }
 
     companion object {

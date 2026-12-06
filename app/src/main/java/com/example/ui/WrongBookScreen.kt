@@ -26,7 +26,9 @@ import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,8 +56,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.Difficulty
 import com.example.model.MASTER_THRESHOLD
+import com.example.model.MathProblemGenerator
 import com.example.model.StudentProfile
 import com.example.model.WrongQuestion
+import com.example.ui.theme.ChalkGoldDeep
+import com.example.ui.theme.ChalkGoldSoft
 import com.example.ui.theme.ChalkWhite
 import com.example.ui.theme.ChalkboardGreen
 import com.example.ui.theme.CoralDeep
@@ -73,6 +78,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private enum class WrongOpFilter(val label: String) {
+    ALL("全部"),
+    ADD("加法 +"),
+    SUB("减法 −")
+}
+
 @Composable
 fun WrongBookScreen(
     activeStudent: StudentProfile?,
@@ -83,12 +94,29 @@ fun WrongBookScreen(
 ) {
     var selectMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
+    var opFilter by remember { mutableStateOf(WrongOpFilter.ALL) }
+    var sortByWrongCount by remember { mutableStateOf(true) }
     var showSmartDialog by remember { mutableStateOf(false) }
     var pendingPracticeQueue by remember { mutableStateOf<List<WrongQuestion>?>(null) }
     var showClearDialog by remember { mutableStateOf(false) }
     var showDeleteSelectedDialog by remember { mutableStateOf(false) }
 
     val dateFormatter = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
+
+    val displayedItems = remember(wrongItems, opFilter, sortByWrongCount) {
+        val filtered = when (opFilter) {
+            WrongOpFilter.ALL -> wrongItems
+            WrongOpFilter.ADD -> wrongItems.filter { it.opSym == "+" }
+            WrongOpFilter.SUB -> wrongItems.filter { it.opSym != "+" }
+        }
+        if (sortByWrongCount) {
+            filtered.sortedWith(
+                compareByDescending<WrongQuestion> { it.wrongCount }.thenByDescending { it.lastWrongTs }
+            )
+        } else {
+            filtered.sortedByDescending { it.lastWrongTs }
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -185,22 +213,103 @@ fun WrongBookScreen(
                     }
                 }
             } else {
-                Text(
-                    text = "共 ${wrongItems.size} 道待巩固错题",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = InkSecondary
-                )
+                // Filter & Sort Bar
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        WrongOpFilter.entries.forEach { f ->
+                            val active = opFilter == f
+                            Surface(
+                                color = if (active) ChalkboardGreen else PaperSurface,
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier
+                                    .border(1.dp, if (active) ChalkboardGreen else PaperLine, RoundedCornerShape(999.dp))
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable { opFilter = f }
+                            ) {
+                                Text(
+                                    text = f.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (active) ChalkWhite else InkSecondary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        color = PaperSurface,
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier
+                            .border(1.dp, PaperLine, RoundedCornerShape(999.dp))
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable { sortByWrongCount = !sortByWrongCount }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SwapVert,
+                                contentDescription = "切换排序",
+                                tint = InkSecondary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = if (sortByWrongCount) "错次优先" else "最近优先",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = InkSecondary
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "当前显示 ${displayedItems.size} / ${wrongItems.size} 道待巩固错题",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = InkSecondary
+                    )
+                    if (selectMode && displayedItems.isNotEmpty()) {
+                        val allSelected = displayedItems.all { it.id in selectedIds }
+                        TextButton(
+                            onClick = {
+                                selectedIds = if (allSelected) emptySet() else displayedItems.map { it.id }.toSet()
+                            }
+                        ) {
+                            Text(
+                                text = if (allSelected) "取消全选" else "全选当前",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = ChalkboardGreen,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
 
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    items(wrongItems, key = { it.id }) { item ->
+                    items(displayedItems, key = { it.id }) { item ->
                         val isSelected = item.id in selectedIds
                         val dateText = remember(item.lastWrongTs) {
                             dateFormatter.format(Date(item.lastWrongTs))
+                        }
+                        val mentalHint = remember(item.id) {
+                            MathProblemGenerator.mentalMathHint(item.toMathProblem())
                         }
 
                         Surface(
@@ -298,6 +407,29 @@ fun WrongBookScreen(
                                                 text = "${item.correctStreak}/$MASTER_THRESHOLD",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = if (item.correctStreak > 0) MintDeep else InkSecondary
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Surface(
+                                        color = ChalkGoldSoft,
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Lightbulb,
+                                                contentDescription = null,
+                                                tint = ChalkGoldDeep,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Text(
+                                                text = mentalHint,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = InkPrimary
                                             )
                                         }
                                     }

@@ -21,11 +21,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,7 +46,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -69,10 +73,13 @@ import com.example.ui.theme.PaperSurface
 
 @Composable
 fun StatsScreen(
+    isSignedIn: Boolean,
     activeStudent: StudentProfile?,
     records: List<ChallengeRecord>,
-    onClearRecords: () -> Unit
+    onClearRecords: () -> Unit,
+    onReportCopied: (String) -> Unit
 ) {
+    val clipboard = LocalClipboardManager.current
     var showClearDialog by remember { mutableStateOf(false) }
 
     val totalGames = records.size
@@ -121,18 +128,45 @@ fun StatsScreen(
                         )
                     }
                     if (records.isNotEmpty()) {
-                        TextButton(
-                            onClick = { showClearDialog = true },
-                            modifier = Modifier.testTag("stats_clear_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = "清除成绩",
-                                tint = CoralDeep,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("清空", color = CoralDeep, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(
+                                onClick = {
+                                    val studentName = activeStudent?.name ?: "默认学员"
+                                    val studentGrade = activeStudent?.grade.orEmpty()
+                                    val report = buildString {
+                                        appendLine("【口算速算20 成绩单】")
+                                        appendLine("学员：$studentName${if (studentGrade.isNotBlank()) "（$studentGrade）" else ""}")
+                                        appendLine("累计挑战：$totalGames 场 · 共 $totalQ 题")
+                                        appendLine("总体正确率：$overallAcc% · 最高分：$bestScore 分")
+                                        appendLine("最佳连击：$bestCombo 题 · 平均用时：${if (avgTimeSec > 0.0) String.format("%.1fs/题", avgTimeSec) else "--"}")
+                                    }.trim()
+                                    clipboard.setText(AnnotatedString(report))
+                                    onReportCopied("成绩单已复制到剪贴板，可直接粘贴发送给家长或老师")
+                                },
+                                modifier = Modifier.testTag("stats_copy_report_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = "复制成绩单",
+                                    tint = ChalkboardGreen,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("复制报告", color = ChalkboardGreen, fontWeight = FontWeight.Bold)
+                            }
+                            TextButton(
+                                onClick = { showClearDialog = true },
+                                modifier = Modifier.testTag("stats_clear_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    contentDescription = "清除成绩",
+                                    tint = CoralDeep,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(2.dp))
+                                Text("清空", color = CoralDeep, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
@@ -342,6 +376,64 @@ fun StatsScreen(
                     }
                 }
 
+                // Difficulty Breakdown Card
+                item {
+                    Surface(
+                        color = PaperSurface,
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.2.dp, PaperLine, RoundedCornerShape(20.dp))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "各难度掌握度",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = InkPrimary
+                            )
+                            Difficulty.entries.forEach { diff ->
+                                val diffRecords = records.filter { it.difficulty == diff.id }
+                                val avgScore = if (diffRecords.isEmpty()) 0 else diffRecords.map { it.score }.average().toInt()
+                                val barColor = when {
+                                    diffRecords.isEmpty() -> PaperLine
+                                    avgScore >= 90 -> MintCorrect
+                                    avgScore >= 60 -> ChalkGold
+                                    else -> CoralWrong
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = "${diff.label}（${diffRecords.size} 场）",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = InkPrimary
+                                        )
+                                        Text(
+                                            text = if (diffRecords.isEmpty()) "暂无记录" else "均分 $avgScore 分",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = InkSecondary
+                                        )
+                                    }
+                                    LinearProgressIndicator(
+                                        progress = { (avgScore / 100f).coerceIn(0f, 1f) },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(7.dp)
+                                            .clip(RoundedCornerShape(99.dp)),
+                                        color = barColor,
+                                        trackColor = PaperLine
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -421,7 +513,15 @@ fun StatsScreen(
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
             title = { Text("清空历史成绩？") },
-            text = { Text("确定要清除「${activeStudent?.name ?: "当前学员"}」的全部挑战成绩吗？云端对应成绩也会一并清除。") },
+            text = {
+                Text(
+                    if (isSignedIn) {
+                        "确定要清除「${activeStudent?.name ?: "当前学员"}」的全部挑战成绩吗？云端对应成绩也会一并清除。"
+                    } else {
+                        "确定要清除「${activeStudent?.name ?: "当前学员"}」的全部本地挑战成绩吗？此操作无法撤销。"
+                    }
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {

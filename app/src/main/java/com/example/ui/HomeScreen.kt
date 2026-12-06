@@ -1,5 +1,6 @@
 package com.example.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,13 +24,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.VolumeOff
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -74,6 +77,10 @@ import com.example.ui.theme.ChalkboardGreen
 import com.example.ui.theme.FredokaFontFamily
 import com.example.ui.theme.MintCorrect
 import com.example.ui.theme.StudentAvatarColors
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun HomeScreen(
@@ -90,6 +97,7 @@ fun HomeScreen(
     onStartChallenge: () -> Unit,
     onQuickSync: () -> Unit,
     onOpenSyncCenter: () -> Unit,
+    onOpenWrongBook: () -> Unit,
     onToggleSound: (Boolean) -> Unit,
     onToggleAutoSubmit: (Boolean) -> Unit,
     onToggleStrictCarryBorrow: (Boolean) -> Unit,
@@ -100,6 +108,7 @@ fun HomeScreen(
 
     val bestScore = remember(records) { records.maxOfOrNull { it.score } ?: 0L }
     val lastScore = remember(records) { records.firstOrNull()?.score }
+    val (todayQuestions, streakDays) = remember(records) { computeDailyGoalAndStreak(records) }
 
     Box(
         modifier = Modifier
@@ -166,9 +175,10 @@ fun HomeScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                if (!activeStudent?.grade.isNullOrBlank()) {
+                                val gradeText = activeStudent?.grade.orEmpty()
+                                if (gradeText.isNotBlank()) {
                                     Text(
-                                        text = activeStudent?.grade.orEmpty(),
+                                        text = gradeText,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = ChalkMuted,
                                         maxLines = 1
@@ -243,7 +253,7 @@ fun HomeScreen(
                             .testTag("sound_toggle_button")
                     ) {
                         Icon(
-                            imageVector = if (settings.soundEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                            imageVector = if (settings.soundEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
                             contentDescription = stringResource(R.string.cd_sound_toggle),
                             tint = if (settings.soundEnabled) ChalkWhite else ChalkMuted
                         )
@@ -383,12 +393,83 @@ fun HomeScreen(
                 ) {
                     HomeStatPill(label = "已挑战", value = "${records.size} 场")
                     HomeStatPill(label = "最高分", value = if (records.isEmpty()) "--" else "$bestScore")
-                    HomeStatPill(label = "上次得分", value = lastScore?.toString() ?: "--")
-                    HomeStatPill(label = "待复习错题", value = "$wrongCount 题")
+                    HomeStatPill(label = "今日练题", value = "$todayQuestions 题")
+                    HomeStatPill(label = "连续打卡", value = "${streakDays} 天")
                 }
             }
 
-            Spacer(modifier = Modifier.height(22.dp))
+            if (wrongCount > 0) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    color = ChalkGold.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, ChalkGold.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { onOpenWrongBook() }
+                        .testTag("home_wrongbook_shortcut")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                                contentDescription = null,
+                                tint = ChalkGold,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "当前有 $wrongCount 道待巩固错题",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = ChalkWhite
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "去复习",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = ChalkGold
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                tint = ChalkGold,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+            } else if (lastScore != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.LocalFireDepartment,
+                        contentDescription = null,
+                        tint = ChalkGold,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = "上次得分 $lastScore 分 · 错题本已全部清零",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ChalkMuted
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
 
             // Difficulty Selector Track
             DifficultySegmentedControl(
@@ -446,74 +527,76 @@ fun HomeScreen(
                         )
                     }
 
-                    if (showConfigSheet) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        // Question count chips
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("每场题量", style = MaterialTheme.typography.bodyMedium, color = ChalkMuted)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(10, 20, 30).forEach { cnt ->
-                                    val active = settings.questionCount == cnt
-                                    Surface(
-                                        color = if (active) ChalkGold else ChalkWhite.copy(alpha = 0.1f),
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .clickable { onUpdateQuestionCount(cnt) }
-                                    ) {
-                                        Text(
-                                            text = "${cnt}题",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = if (active) ChalkboardDeep else ChalkWhite,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                        )
+                    AnimatedVisibility(visible = showConfigSheet) {
+                        Column {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            // Question count chips
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("每场题量", style = MaterialTheme.typography.bodyMedium, color = ChalkMuted)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(10, 20, 30).forEach { cnt ->
+                                        val active = settings.questionCount == cnt
+                                        Surface(
+                                            color = if (active) ChalkGold else ChalkWhite.copy(alpha = 0.1f),
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .clickable { onUpdateQuestionCount(cnt) }
+                                        ) {
+                                            Text(
+                                                text = "${cnt}题",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = if (active) ChalkboardDeep else ChalkWhite,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
-                        }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("自动提交答案", style = MaterialTheme.typography.bodyMedium, color = ChalkWhite)
-                                Text("输满答案位数立即判定，提速抢答", style = MaterialTheme.typography.labelSmall, color = ChalkMuted)
-                            }
-                            Switch(
-                                checked = settings.autoSubmitEnabled,
-                                onCheckedChange = onToggleAutoSubmit,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = ChalkboardDeep,
-                                    checkedTrackColor = ChalkGold
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("自动提交答案", style = MaterialTheme.typography.bodyMedium, color = ChalkWhite)
+                                    Text("输满答案位数立即判定，提速抢答", style = MaterialTheme.typography.labelSmall, color = ChalkMuted)
+                                }
+                                Switch(
+                                    checked = settings.autoSubmitEnabled,
+                                    onCheckedChange = onToggleAutoSubmit,
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = ChalkboardDeep,
+                                        checkedTrackColor = ChalkGold
+                                    )
                                 )
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("纯进退位强化题库", style = MaterialTheme.typography.bodyMedium, color = ChalkWhite)
-                                Text("关闭后加入常规 20 以内混合题", style = MaterialTheme.typography.labelSmall, color = ChalkMuted)
                             }
-                            Switch(
-                                checked = settings.strictCarryBorrowOnly,
-                                onCheckedChange = onToggleStrictCarryBorrow,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = ChalkboardDeep,
-                                    checkedTrackColor = ChalkGold
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("纯进退位强化题库", style = MaterialTheme.typography.bodyMedium, color = ChalkWhite)
+                                    Text("关闭后加入常规 20 以内混合题", style = MaterialTheme.typography.labelSmall, color = ChalkMuted)
+                                }
+                                Switch(
+                                    checked = settings.strictCarryBorrowOnly,
+                                    onCheckedChange = onToggleStrictCarryBorrow,
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = ChalkboardDeep,
+                                        checkedTrackColor = ChalkGold
+                                    )
                                 )
-                            )
+                            }
                         }
                     }
                 }
@@ -641,4 +724,25 @@ fun DifficultySegmentedControl(
             }
         }
     }
+}
+
+private fun computeDailyGoalAndStreak(records: List<ChallengeRecord>): Pair<Long, Int> {
+    if (records.isEmpty()) return 0L to 0
+    val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    val todayStr = fmt.format(Date())
+    val todayQuestions = records
+        .filter { it.dateLabel == todayStr }
+        .sumOf { it.totalQuestions }
+
+    val playedDates = records.mapNotNull { it.dateLabel.takeIf { d -> d.length >= 10 } }.toSet()
+    val cal = Calendar.getInstance()
+    if (todayStr !in playedDates) {
+        cal.add(Calendar.DAY_OF_YEAR, -1)
+    }
+    var streak = 0
+    while (fmt.format(cal.time) in playedDates && streak < 365) {
+        streak++
+        cal.add(Calendar.DAY_OF_YEAR, -1)
+    }
+    return todayQuestions to streak
 }
